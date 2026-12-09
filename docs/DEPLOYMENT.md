@@ -1,7 +1,7 @@
 # Deployment guide (free-tier friendly)
 
 The app runs as **one Node service** (API + built web app) plus **one PostgreSQL database**.
-Suggested free setup: **Neon** (database) + **Render** (web service). Free plans and limits change, so check each provider's current pricing page before relying on them.
+Suggested free setup: **Neon** (database) + **Render** (web service). No Docker is needed anywhere. Free plans and limits change, so check each provider's current pricing page before relying on them.
 
 ## 1. Database (Neon)
 1. Create a Neon project and a database.
@@ -20,9 +20,11 @@ Push the project to GitHub, then on Render create a **Web Service** from the rep
 | Setting | Value |
 |---|---|
 | Runtime | Node |
-| Build command | `npm run install:all && npm run build` |
+| Build command | `NODE_ENV=development npm run install:all && npm run build` (the prefix makes sure the build tools are installed even if the host defaults to production) |
 | Start command | `npm start` |
 | Environment variables | `NODE_ENV=production`, `JWT_SECRET=<long random string>`, `DATABASE_URL=<neon string>`, `DB_SSL=true`, `CAMPUS_NAME=<your college>`, `CAMPUS_TZ=Asia/Kolkata`, `DEMO_MODE=false` |
+
+For a demonstration you may keep `DEMO_MODE=true` so people without GPS can use the demo-location button; set it to `false` for real use.
 
 Optional: `CLIENT_ORIGIN=https://<your-service>.onrender.com`, and the `SMTP_*` variables for email.
 

@@ -25,6 +25,8 @@ app.set('trust proxy', 1);
 app.use(
   helmet({
     // HTTPS-only protections are switched on in production; on http://localhost they would block the app.
+    // OpenStreetMap blocks tile requests that carry no Referer, so send the site origin (helmet's default is no-referrer).
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     strictTransportSecurity: config.isProd,
     contentSecurityPolicy: {
       directives: {

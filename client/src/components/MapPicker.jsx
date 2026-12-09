@@ -10,7 +10,7 @@ export default function MapPicker({ lat, lng, radius, onPick, marker, height = 3
 
   useEffect(() => {
     map.current = L.map(el.current).setView([lat, lng], 16);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map.current);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin', attribution: '&copy; OpenStreetMap contributors' }).addTo(map.current);
     layers.current.circle = L.circle([lat, lng], { radius, color: '#0D9488', fillColor: '#0D9488', fillOpacity: 0.15 }).addTo(map.current);
     if (onPick) map.current.on('click', (e) => onPick(e.latlng.lat, e.latlng.lng));
     return () => { map.current.remove(); map.current = null; };

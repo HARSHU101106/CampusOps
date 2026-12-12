@@ -21,7 +21,7 @@ const USERS = {
   campus_admin: 'campusadmin@campus.test', event_coordinator: 'coordinator@campus.test', maintenance: 'electrical@campus.test', super_admin: 'admin@campus.test',
 };
 const ROUTES = {
-  student: ['/', '/gate-pass', '/gate-pass?tab=new', '/latecomers', '/rooms', '/events', '/events?tab=registrations', '/events/1', '/notifications', '/profile'],
+  student: ['/', '/gate-pass', '/gate-pass?tab=new', '/latecomers', '/rooms', '/events', '/events?tab=registrations', '/events/1', '/complaints', '/notifications', '/profile'],
   faculty: ['/', '/gate-pass', '/gate-pass?tab=history', '/latecomers', '/rooms', '/bookings', '/bookings?tab=mine', '/bookings?tab=calendar', '/events', '/events?tab=mine', '/events?tab=attendance', '/complaints', '/complaints?tab=mine', '/complaints/1', '/notifications', '/profile'],
   hod: ['/', '/gate-pass', '/latecomers', '/latecomers?tab=repeat', '/rooms', '/bookings', '/bookings?tab=approvals', '/events', '/events?tab=approvals', '/events/2', '/complaints', '/complaints?tab=report', '/movements'],
   security: ['/', '/scan', '/movements', '/latecomers', '/rooms', '/bookings', '/complaints'],

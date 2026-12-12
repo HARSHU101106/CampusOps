@@ -7,7 +7,7 @@ import { useLoad, useTab } from '../lib/hooks.js';
 import { fmtDateTime, titleCase } from '../lib/format.js';
 import { Badge, DataTable, Empty, ErrorBanner, Field, Input, Modal, PageHeader, Select, Spinner, Submit, Tabs, Textarea, useAction, useToast } from '../components/ui.jsx';
 
-const RAISERS = ['faculty', 'hod', 'campus_admin', 'security', 'event_coordinator', 'maintenance'];
+const RAISERS = ['student', 'faculty', 'hod', 'campus_admin', 'security', 'event_coordinator', 'maintenance'];
 const CATEGORIES = ['electrical', 'plumbing', 'housekeeping', 'it', 'civil', 'other'];
 const CAT_LABEL = { it: 'IT / network', civil: 'Civil / furniture' };
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
@@ -84,8 +84,9 @@ export default function Complaints() {
   const { user } = useAuth();
   const canRaise = RAISERS.includes(user.role);
   const isWorker = user.role === 'maintenance';
+  const isStudent = user.role === 'student';
   const canReport = ['campus_admin', 'super_admin', 'hod'].includes(user.role);
-  const tabs = [isWorker ? 'queue' : 'all', ...(canRaise && !isWorker ? ['mine'] : []), ...(canReport ? ['report'] : [])];
+  const tabs = [isWorker ? 'queue' : isStudent ? 'mine' : 'all', ...(canRaise && !isWorker && !isStudent ? ['mine'] : []), ...(canReport ? ['report'] : [])];
   const [tab, setTab] = useTab(tabs, tabs[0]);
   const [f, setF] = useState({ status: '', priority: '', category: '' });
   const [modal, setModal] = useState(false);
@@ -100,8 +101,8 @@ export default function Complaints() {
   ];
   return (
     <>
-      <PageHeader title="Complaints" subtitle={isWorker ? 'Jobs for your department. Open one to update its progress.' : 'Report problems around campus and follow them until they are fixed.'} actions={canRaise && <button className="btn-primary" onClick={() => setModal(true)}><Plus className="h-4 w-4" aria-hidden /> Register complaint</button>} />
-      <Tabs value={tab} onChange={setTab} tabs={tabs.map((k) => ({ key: k, label: { all: 'All complaints', queue: 'My queue', mine: 'Raised by me', report: 'Reports' }[k] }))} />
+      <PageHeader title="Complaints" subtitle={isWorker ? 'Jobs for your department. Open one to update its progress.' : isStudent ? 'Report a problem on campus and follow it until it is fixed.' : 'Report problems around campus and follow them until they are fixed.'} actions={canRaise && <button className="btn-primary" onClick={() => setModal(true)}><Plus className="h-4 w-4" aria-hidden /> Register complaint</button>} />
+      <Tabs value={tab} onChange={setTab} tabs={tabs.map((k) => ({ key: k, label: { all: 'All complaints', queue: 'My queue', mine: isStudent ? 'My complaints' : 'Raised by me', report: 'Reports' }[k] }))} />
       {tab === 'report' ? <Report /> : (
         <>
           <div className="mb-4 grid gap-3 sm:grid-cols-3">

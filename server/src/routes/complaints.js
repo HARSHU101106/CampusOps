@@ -9,7 +9,7 @@ import { where, isDate } from '../lib/where.js';
 import { sendCsv } from '../lib/csv.js';
 
 const router = Router();
-const RAISERS = ['faculty', 'hod', 'campus_admin', 'security', 'event_coordinator', 'maintenance'];
+const RAISERS = ['student', 'faculty', 'hod', 'campus_admin', 'security', 'event_coordinator', 'maintenance'];
 const ADMINS = ['campus_admin', 'super_admin'];
 const CATEGORIES = ['electrical', 'plumbing', 'housekeeping', 'it', 'civil', 'other'];
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
@@ -41,7 +41,6 @@ function canSee(user, c) {
 }
 
 router.get('/complaints', async (req, res) => {
-  if (req.user.role === 'student') throw new HttpError(403, 'Complaints are for staff accounts.');
   const w = scope(req, where());
   const q = req.query;
   if (STATUSES.includes(q.status)) w.add('c.status = ?', q.status);

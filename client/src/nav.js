@@ -11,7 +11,7 @@ export const NAV = [
   { to: '/rooms', label: 'Classrooms', icon: DoorOpen, roles: ALL },
   { to: '/bookings', label: 'Hall booking', icon: CalendarCheck, roles: ['faculty', 'hod', 'event_coordinator', 'campus_admin', 'super_admin', 'security'] },
   { to: '/events', label: 'Events', icon: PartyPopper, roles: ['student', 'faculty', 'hod', 'event_coordinator', 'campus_admin', 'super_admin'] },
-  { to: '/complaints', label: 'Complaints', icon: Wrench, roles: ['faculty', 'hod', 'campus_admin', 'security', 'event_coordinator', 'maintenance', 'super_admin'] },
+  { to: '/complaints', label: 'Complaints', icon: Wrench, roles: ['student', 'faculty', 'hod', 'campus_admin', 'security', 'event_coordinator', 'maintenance', 'super_admin'] },
   { to: '/admin', label: 'Administration', icon: Users, roles: ['super_admin'] },
   { to: '/notifications', label: 'Alerts', icon: Bell, roles: ALL, mobileOnly: true },
   { to: '/profile', label: 'Profile', icon: UserCircle, roles: ALL, mobileOnly: true },
@@ -19,7 +19,7 @@ export const NAV = [
 
 // Bottom navigation on phones: at most 5 items, chosen per role.
 export const MOBILE = {
-  student: ['/', '/gate-pass', '/events', '/notifications', '/profile'],
+  student: ['/', '/gate-pass', '/events', '/complaints', '/profile'],
   security: ['/scan', '/latecomers', '/movements', '/notifications', '/profile'],
   maintenance: ['/', '/complaints', '/rooms', '/notifications', '/profile'],
   event_coordinator: ['/', '/events', '/bookings', '/notifications', '/profile'],

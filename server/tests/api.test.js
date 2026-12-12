@@ -64,7 +64,7 @@ test('authentication', async () => {
 test('role-based access is enforced by the server', async () => {
   assert.equal((await call(U.harini, 'GET', '/users')).status, 403);
   assert.equal((await call(U.harini, 'POST', '/rooms', { room_no: 'X' })).status, 403);
-  assert.equal((await call(U.harini, 'GET', '/complaints')).status, 403);
+  assert.equal((await call(U.harini, 'GET', '/complaints')).status, 200);
   assert.equal((await call(U.facCs, 'POST', '/users', {})).status, 403);
   assert.equal((await call(U.security, 'GET', '/bookings?scope=approvals')).status, 403);
   assert.equal((await call(U.elec, 'POST', '/latecomers', {})).status, 403);
@@ -349,6 +349,21 @@ test('module 6: complaints with photo upload, routing, assignment, resolution, r
   assert.ok(rep.json.avg_resolution_hours !== undefined);
   assert.equal((await call(U.elec, 'GET', '/complaints/report')).status, 403);
   assert.match((await call(U.campus, 'GET', '/complaints/report?format=csv')).text, /^ID,Raised at,Title/);
+
+  const studentComplaint = await call(U.harini, 'POST', '/complaints', form({
+    title: 'Classroom projector not working',
+    description: 'The projector in the classroom does not switch on at all.',
+    location: 'Room 201',
+  }, null));
+  assert.equal(studentComplaint.status, 201);
+  assert.ok((await call(U.harini, 'GET', '/complaints')).json.complaints.some((c) => c.id === studentComplaint.json.id));
+  assert.ok(!(await call(U.anjali, 'GET', '/complaints')).json.complaints.some((c) => c.id === studentComplaint.json.id), 'other students do not see it in their list');
+  assert.equal((await call(U.anjali, 'GET', `/complaints/${studentComplaint.json.id}`)).status, 404, 'other students cannot read it');
+  assert.equal((await call(U.elec, 'GET', `/complaints/${studentComplaint.json.id}`)).status, 200, 'the assigned department can read it');
+  assert.equal((await call(U.harini, 'PATCH', `/complaints/${studentComplaint.json.id}/assign`, { priority: 'low' })).status, 403);
+  assert.equal((await call(U.harini, 'GET', '/complaints/report')).status, 403);
+  assert.equal((await call(U.elec, 'PATCH', `/complaints/${studentComplaint.json.id}/status`, { status: 'resolved', note: 'Replaced the lamp' })).status, 200);
+  assert.equal((await call(U.harini, 'PATCH', `/complaints/${studentComplaint.json.id}/status`, { status: 'closed' })).status, 200, 'student confirms the fix');
 });
 
 test('users and departments: admin management and validation', async () => {

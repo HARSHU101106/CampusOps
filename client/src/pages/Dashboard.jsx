@@ -139,7 +139,15 @@ export default function Dashboard() {
       <PageHeader title={`Hello, ${user.name.split(' ')[0]}`} subtitle={`${ROLE_LABEL[user.role]}${user.department_name ? ' · ' + user.department_name : ''}`} />
       <ErrorBanner error={error} onRetry={reload} />
       {loading && <Spinner />}
-      {data && VIEWS[user.role]?.(data.data)}
+      {data?.data.announcements?.length > 0 && (
+        <Section title="Notice board" to="/notices">
+          <ul className="divide-y divide-line">{data.data.announcements.map((n) => <Row key={n.id} to="/notices" right={<span className="text-xs text-ink-soft">{fmtDateTime(n.created_at)}</span>}><b>{n.title}</b><div className="line-clamp-1 text-ink-soft">{n.body}</div></Row>)}</ul>
+        </Section>
+      )}
+      {data && <div className={data.data.announcements?.length ? 'mt-6' : ''}>{VIEWS[user.role]?.(data.data)}</div>}
+      {user.role === 'student' && data?.data.latest_results?.length > 0 && (
+        <div className="mt-6"><Section title="Latest results" to="/results"><List items={data.data.latest_results} empty="" render={(r) => <Row key={r.id} to="/results" right={<b className="tabular-nums">{r.absent ? 'Absent' : `${r.marks} / ${r.max_marks}`}</b>}>{r.subject}<div className="text-xs text-ink-soft">{r.title}</div></Row>} /></Section></div>
+      )}
     </>
   );
 }

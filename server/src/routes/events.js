@@ -91,7 +91,7 @@ router.get('/events/my/registrations', allow('student'), async (req, res) => {
 router.get('/events/registrations/:regId/qr', allow('student'), async (req, res) => {
   const { rows } = await query('SELECT qr_token FROM event_registrations WHERE id = $1 AND user_id = $2 AND status = $3', [Number(req.params.regId), req.user.id, 'registered']);
   if (!rows[0]) throw new HttpError(404, 'Registration not found.');
-  res.json({ dataUrl: await QRCode.toDataURL(QR_PREFIX + rows[0].qr_token, { margin: 1, width: 320, errorCorrectionLevel: 'M' }) });
+  res.json({ dataUrl: await QRCode.toDataURL(QR_PREFIX + rows[0].qr_token, { margin: 1, width: 320, errorCorrectionLevel: 'M' }), code: rows[0].qr_token });
 });
 
 // Organiser scans a participant's QR to mark attendance.

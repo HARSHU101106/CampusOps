@@ -10,6 +10,7 @@ import { notify, audit } from '../lib/notify.js';
 import { checkFence } from '../lib/geo.js';
 import { getFence } from './settings.js';
 import { where } from '../lib/where.js';
+import { sendCsv } from '../lib/csv.js';
 
 const router = Router();
 const APPROVERS = ['faculty', 'hod', 'campus_admin'];
@@ -19,7 +20,7 @@ const fmt = (d) => new Date(d).toLocaleString('en-IN', { timeZone: config.tz, da
 
 // effective_status turns "approved but never used and past its return time" into 'expired'
 // and "exited and past the expected return time" into 'overdue' without needing a background job.
-const SELECT = `SELECT g.id, g.student_id, s.name AS student_name, s.roll_no, s.year, s.phone, s.department_id,
+const SELECT = `SELECT g.id, g.student_id, s.name AS student_name, s.roll_no, s.year, s.shift, s.is_hosteller, s.phone, s.department_id,
                        d.name AS department_name, s.mentor_id, m.name AS mentor_name, g.type, g.reason, g.out_at,
                        g.expected_return_at, g.status,
                        CASE WHEN g.status = 'approved' AND g.expected_return_at < now() THEN 'expired'
@@ -91,11 +92,31 @@ router.get('/gatepasses', async (req, res) => {
 });
 
 router.get('/gatepasses/movements', allow('security', 'campus_admin', 'hod', 'super_admin'), async (req, res) => {
+  // Full history of every exit and return. Nothing is ever deleted, so past records stay searchable.
   const w = where();
   w.add('(g.exit_at IS NOT NULL)');
   if (req.user.role === 'hod') w.add('s.department_id = ?', req.user.department_id);
-  const { rows } = await query(`${SELECT} ${w.clause} ORDER BY g.exit_at DESC LIMIT 200`, w.params);
-  res.json({ movements: rows });
+  const q = req.query;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(q.from || '')) w.add('g.exit_at >= (?::date AT TIME ZONE ?)', q.from, config.tz);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(q.to || '')) w.add("g.exit_at < ((?::date + 1) AT TIME ZONE ?)", q.to, config.tz);
+  if (q.q) w.add('(s.name ILIKE ? OR s.roll_no ILIKE ?)', `%${q.q}%`, `%${q.q}%`);
+  if (q.status === 'outside') w.add("g.status = 'exited'");
+  else if (q.status === 'returned') w.add("g.status = 'returned'");
+  else if (q.status === 'late') w.add("(g.return_at > g.expected_return_at OR (g.status = 'exited' AND g.expected_return_at < now()))");
+  else if (q.status === 'flagged') w.add('(g.exit_geo_ok = FALSE OR g.return_geo_ok = FALSE)');
+  const limit = Math.min(Math.max(Number(q.limit) || 50, 1), 500);
+  const offset = Math.max(Number(q.offset) || 0, 0);
+  const { rows: tot } = await query(`SELECT count(*) AS n FROM gate_passes g JOIN users s ON s.id = g.student_id ${w.clause}`, w.params);
+  const csv = q.format === 'csv';
+  const { rows } = await query(`${SELECT} ${w.clause} ORDER BY g.exit_at DESC LIMIT ${csv ? 5000 : limit} OFFSET ${csv ? 0 : offset}`, w.params);
+  if (csv) {
+    return sendCsv(res, 'movement-log.csv', [
+      { key: 'student_name', label: 'Student' }, { key: 'roll_no', label: 'Roll no' }, { key: 'department_name', label: 'Department' }, { key: 'type', label: 'Type' },
+      { key: 'reason', label: 'Reason' }, { key: 'exit_at', label: 'Exit' }, { key: 'expected_return_at', label: 'Expected return' }, { key: 'return_at', label: 'Returned' },
+      { key: 'effective_status', label: 'Status' }, { key: 'exit_geo_ok', label: 'Exit inside fence' }, { key: 'return_geo_ok', label: 'Return inside fence' },
+    ], rows);
+  }
+  res.json({ movements: rows, total: tot[0].n, limit, offset });
 });
 
 async function loadPass(token) {

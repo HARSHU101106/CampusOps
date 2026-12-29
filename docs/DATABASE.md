@@ -1,6 +1,6 @@
 # Database design
 
-PostgreSQL. The full definition is in `server/db/schema.sql` (see the table list below). Run `npm run db:setup` to create it.
+PostgreSQL. The full definition is in `server/db/schema.sql` (see the table list below). The server applies it automatically on start; `npm run db:setup` also loads demo data into an empty database.
 
 ## ER diagram
 
@@ -33,6 +33,17 @@ erDiagram
   COMPLAINTS ||--o{ COMPLAINT_UPDATES : "progress log"
   USERS ||--o{ NOTIFICATIONS : receives
   USERS ||--o{ AUDIT_LOGS : performs
+  DEPARTMENTS ||--o{ TIMETABLE_SLOTS : "class timetable"
+  USERS ||--o{ TIMETABLE_SLOTS : teaches
+  ROOMS ||--o{ TIMETABLE_SLOTS : "used for"
+  USERS ||--o{ CAMPUS_GROUPS : creates
+  CAMPUS_GROUPS ||--o{ GROUP_MEMBERS : has
+  USERS ||--o{ GROUP_MEMBERS : joins
+  CAMPUS_GROUPS ||--o{ GROUP_MESSAGES : contains
+  DEPARTMENTS ||--o{ ASSESSMENTS : "class of"
+  ASSESSMENTS ||--o{ ASSESSMENT_SCORES : has
+  USERS ||--o{ ASSESSMENT_SCORES : "scored (student_id)"
+  USERS ||--o{ ANNOUNCEMENTS : posts
 
   DEPARTMENTS { int id PK  text name  text code  text kind "academic or service" }
   USERS { int id PK  text name  text email UK  text password_hash  text role  int department_id FK  text roll_no UK  int year  int mentor_id FK  bool active }
@@ -50,9 +61,16 @@ erDiagram
   COMPLAINT_UPDATES { int id PK  int complaint_id FK  int user_id FK  text status  text note }
   NOTIFICATIONS { int id PK  int user_id FK  text title  timestamptz read_at }
   AUDIT_LOGS { int id PK  int user_id FK  text action  text entity }
+  TIMETABLE_SLOTS { int id PK  int department_id FK  int year  int weekday  time start_time  time end_time  text subject  int faculty_id FK  int room_id FK }
+  CAMPUS_GROUPS { int id PK  text name  text kind  int created_by FK  bool active }
+  GROUP_MEMBERS { int group_id PK  int user_id PK  text role "admin or member" }
+  GROUP_MESSAGES { int id PK  int group_id FK  int user_id FK  text body  timestamptz deleted_at }
+  ASSESSMENTS { int id PK  text title  text subject  int department_id FK  int year  numeric max_marks  numeric pass_marks  text status "draft or published"  int created_by FK }
+  ASSESSMENT_SCORES { int assessment_id PK  int student_id PK  numeric marks  bool absent }
+  ANNOUNCEMENTS { int id PK  text title  text audience  int department_id FK  bool pinned  timestamptz expires_at }
 ```
 
-## Tables at a glance (17 tables)
+## Tables at a glance (24 tables)
 
 | Table | Purpose |
 |---|---|
@@ -66,7 +84,11 @@ erDiagram
 | `events`, `teams`, `event_registrations`, `event_feedback`, `certificates` | Event lifecycle, registrations (one row per participant), feedback and issued certificates |
 | `complaints`, `complaint_updates` | Complaints and their progress history |
 | `notifications` | In-app notifications |
-| `audit_logs` | Who did what for key actions |
+| `audit_logs` | Who did what for key actions. Read-only for the application |
+| `timetable_slots` | Weekly class timetable per department and year; also marks rooms as in use |
+| `campus_groups`, `group_members`, `group_messages` | Groups among students and staff with a message board (messages are hidden, never erased) |
+| `assessments`, `assessment_scores` | Tests and assignments, marks per student, and whether results are published |
+| `announcements` | Notice board posts with an audience (everyone, students, staff, one department) |
 
 ## Design notes
 - **Integrity in the database:** CHECK constraints for roles and statuses, `end_at > start_at`, unique `(event_id, user_id)` registrations, unique QR tokens.

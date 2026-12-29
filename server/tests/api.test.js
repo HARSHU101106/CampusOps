@@ -57,6 +57,19 @@ test('authentication', async () => {
   const me = await call(U.harini, 'GET', '/auth/me');
   assert.equal(me.json.user.role, 'student');
   assert.equal(me.json.user.password_hash, undefined);
+  const hariniId = (await pool.query('SELECT id FROM users WHERE email = $1', ['student@sdnbvc.edu.in'])).rows[0].id;
+  await pool.query('UPDATE users SET email = $1 WHERE id = $2', ['student@campus.test', hariniId]);
+  try {
+    const legacyAccount = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'student@sdnbvc.edu.in', password: PASSWORD }),
+    });
+    assert.equal(legacyAccount.status, 200);
+    assert.equal((await legacyAccount.json()).user.email, 'student@campus.test');
+  } finally {
+    await pool.query('UPDATE users SET email = $1 WHERE id = $2', ['student@sdnbvc.edu.in', hariniId]);
+  }
   const empty = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
   assert.equal(empty.status, 400);
 });
@@ -64,7 +77,6 @@ test('authentication', async () => {
 test('role-based access is enforced by the server', async () => {
   assert.equal((await call(U.harini, 'GET', '/users')).status, 403);
   assert.equal((await call(U.harini, 'POST', '/rooms', { room_no: 'X' })).status, 403);
-  assert.equal((await call(U.harini, 'GET', '/complaints')).status, 200);
   assert.equal((await call(U.facCs, 'POST', '/users', {})).status, 403);
   assert.equal((await call(U.security, 'GET', '/bookings?scope=approvals')).status, 403);
   assert.equal((await call(U.elec, 'POST', '/latecomers', {})).status, 403);
@@ -167,7 +179,7 @@ test('module 3: hall booking, clash detection, approvals, cancellation', async (
 });
 
 test('module 4: gate pass with geo-fence, QR, scan, exit and return', async () => {
-  const inside = { lat: 13.0827, lng: 80.2707 };
+  const inside = { lat: 12.9559, lng: 80.1452 }; // the seeded campus centre (Chromepet)
   const outside = { lat: 13.1, lng: 80.3 };
   const body = (extra) => ({ type: 'personal', reason: 'Doctor appointment', out_at: hrs(0.2), expected_return_at: hrs(4), ...extra });
   const out = await call(U.harini, 'POST', '/gatepasses', body(outside));
@@ -212,8 +224,8 @@ test('module 4: gate pass with geo-fence, QR, scan, exit and return', async () =
   assert.equal((await call(U.facCs, 'PATCH', `/gatepasses/${second.json.id}/decision`, { decision: 'rejected' })).status, 400);
   assert.equal((await call(U.harini, 'PATCH', `/gatepasses/${second.json.id}/cancel`)).status, 200);
   // geofence settings: only the super admin can move the boundary
-  assert.equal((await call(U.admin, 'PUT', '/settings/geofence', { lat: 13.0827, lng: 80.2707, radius_m: 20 })).status, 400);
-  assert.equal((await call(U.admin, 'PUT', '/settings/geofence', { lat: 13.0827, lng: 80.2707, radius_m: 300 })).status, 200);
+  assert.equal((await call(U.admin, 'PUT', '/settings/geofence', { lat: 12.9559, lng: 80.1452, radius_m: 20 })).status, 400);
+  assert.equal((await call(U.admin, 'PUT', '/settings/geofence', { lat: 12.9559, lng: 80.1452, radius_m: 250 })).status, 200);
 });
 
 test('module 5: events, approval creates venue booking, team registration, QR attendance, feedback, certificate', async () => {
@@ -349,21 +361,6 @@ test('module 6: complaints with photo upload, routing, assignment, resolution, r
   assert.ok(rep.json.avg_resolution_hours !== undefined);
   assert.equal((await call(U.elec, 'GET', '/complaints/report')).status, 403);
   assert.match((await call(U.campus, 'GET', '/complaints/report?format=csv')).text, /^ID,Raised at,Title/);
-
-  const studentComplaint = await call(U.harini, 'POST', '/complaints', form({
-    title: 'Classroom projector not working',
-    description: 'The projector in the classroom does not switch on at all.',
-    location: 'Room 201',
-  }, null));
-  assert.equal(studentComplaint.status, 201);
-  assert.ok((await call(U.harini, 'GET', '/complaints')).json.complaints.some((c) => c.id === studentComplaint.json.id));
-  assert.ok(!(await call(U.anjali, 'GET', '/complaints')).json.complaints.some((c) => c.id === studentComplaint.json.id), 'other students do not see it in their list');
-  assert.equal((await call(U.anjali, 'GET', `/complaints/${studentComplaint.json.id}`)).status, 404, 'other students cannot read it');
-  assert.equal((await call(U.elec, 'GET', `/complaints/${studentComplaint.json.id}`)).status, 200, 'the assigned department can read it');
-  assert.equal((await call(U.harini, 'PATCH', `/complaints/${studentComplaint.json.id}/assign`, { priority: 'low' })).status, 403);
-  assert.equal((await call(U.harini, 'GET', '/complaints/report')).status, 403);
-  assert.equal((await call(U.elec, 'PATCH', `/complaints/${studentComplaint.json.id}/status`, { status: 'resolved', note: 'Replaced the lamp' })).status, 200);
-  assert.equal((await call(U.harini, 'PATCH', `/complaints/${studentComplaint.json.id}/status`, { status: 'closed' })).status, 200, 'student confirms the fix');
 });
 
 test('users and departments: admin management and validation', async () => {
@@ -398,4 +395,221 @@ test('injection and malformed input are handled safely', async () => {
   assert.equal((await call(U.campus, 'GET', '/files/..%2F..%2Fetc%2Fpasswd')).status, 404);
   const still = await pool.query('SELECT count(*) AS n FROM users');
   assert.ok(Number(still.rows[0].n) > 10, 'users table intact');
+});
+
+const uid = async (email) => (await pool.query('SELECT id FROM users WHERE email = $1', [email])).rows[0].id;
+
+test('past records: the right people can still see history, and nobody else can', async () => {
+  const harini = await uid(U.harini), gay = await uid(U.gayathri), sec = await uid(U.security);
+  // a late arrival and a completed gate pass from 200 days ago
+  await pool.query(`INSERT INTO latecomers (student_id, recorded_by, department_id, late_date, late_time, id_card_status) VALUES ($1,$2,(SELECT department_id FROM users WHERE id=$1), current_date - 200, '09:40', 'returned')`, [gay, sec]);
+  await pool.query(
+    `INSERT INTO gate_passes (student_id, type, reason, out_at, expected_return_at, status, qr_token, exit_at, return_at, exit_by, return_by)
+     VALUES ($1,'personal','Old visit', now() - interval '200 days', now() - interval '200 days' + interval '4 hours', 'returned', 'a1b2c3d4e5f60718293a4b5c6d7e8f90',
+             now() - interval '200 days' + interval '10 minutes', now() - interval '200 days' + interval '3 hours', $2, $2)`, [harini, sec]);
+  const day = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+
+  // security sees old late records and the old movement, with date filters, paging and CSV
+  const late = (await call(U.security, 'GET', `/latecomers?from=${day(210)}&to=${day(190)}`)).json.records;
+  assert.ok(late.some((r) => r.student_id === gay), 'security sees 200-day-old late record');
+  const mv = await call(U.security, 'GET', `/gatepasses/movements?from=${day(201)}&to=${day(199)}&q=Harini`);
+  assert.equal(mv.json.total, 1);
+  assert.equal(mv.json.movements[0].reason, 'Old visit');
+  assert.equal((await call(U.security, 'GET', `/gatepasses/movements?from=${day(100)}&to=${day(1)}&q=Harini`)).json.movements.filter((m) => m.reason === 'Old visit').length, 0, 'date filter excludes it');
+  assert.equal((await call(U.security, 'GET', '/gatepasses/movements?status=returned&limit=1')).json.movements.length, 1, 'paging limit works');
+  const csv = await call(U.security, 'GET', '/gatepasses/movements?format=csv');
+  assert.equal(csv.status, 200);
+  assert.match(csv.text, /^Student,Roll no/);
+  assert.equal((await call(U.harini, 'GET', '/gatepasses/movements')).status, 403, 'students cannot read the movement log');
+  assert.equal((await call(U.facCs, 'GET', '/gatepasses/movements')).status, 403, 'faculty cannot read the movement log');
+
+  // each role sees exactly its own slice of the old gate pass
+  const sees = async (who) => (await call(who, 'GET', '/gatepasses')).json.passes.some((p) => p.reason === 'Old visit');
+  assert.equal(await sees(U.harini), true, 'student sees own old pass');
+  assert.equal(await sees(U.anjali), false, 'other student does not');
+  assert.equal(await sees(U.facCs), true, 'mentor sees it');
+  assert.equal(await sees(U.facCs2), false, 'a different faculty does not');
+  assert.equal(await sees(U.hodCs), true, 'HOD of the department sees it');
+  assert.equal(await sees(U.hodCom), false, 'HOD of another department does not');
+  assert.equal(await sees(U.campus), true, 'campus admin sees all');
+  // old late record: department HOD yes, other no, the student yes
+  assert.ok((await call(U.hodCom, 'GET', '/latecomers')).json.records.some((r) => r.student_id === gay));
+  assert.ok(!(await call(U.hodCs, 'GET', '/latecomers')).json.records.some((r) => r.student_id === gay));
+  assert.ok((await call(U.gayathri, 'GET', '/latecomers')).json.records.some((r) => r.late_date === day(200)));
+  // audit log is readable by administrators only and cannot be edited through the API
+  const audit = await call(U.admin, 'GET', '/audit?limit=5');
+  assert.equal(audit.status, 200);
+  assert.ok(audit.json.total > 0 && audit.json.entries.length <= 5);
+  assert.equal((await call(U.facCs, 'GET', '/audit')).status, 403);
+  assert.equal((await call(U.admin, 'DELETE', '/audit/1')).status, 404, 'no endpoint deletes audit rows');
+  assert.equal((await call(U.admin, 'GET', '/system/overview')).json.counts.users > 10, true);
+  assert.equal((await call(U.campus, 'GET', '/system/overview')).status, 403);
+});
+
+test('database upgrades safely: running migrations again keeps all data', async () => {
+  const before = (await pool.query('SELECT (SELECT count(*) FROM users) u, (SELECT count(*) FROM latecomers) l, (SELECT count(*) FROM gate_passes) g')).rows[0];
+  const { migrate } = await import('../db/migrate.js');
+  await migrate();
+  await migrate();
+  const after = (await pool.query('SELECT (SELECT count(*) FROM users) u, (SELECT count(*) FROM latecomers) l, (SELECT count(*) FROM gate_passes) g')).rows[0];
+  assert.deepEqual(after, before);
+});
+
+test('timetable: students see their class, HODs manage their department, clashes are refused', async () => {
+  const mine = (await call(U.harini, 'GET', '/timetable')).json.slots;
+  assert.ok(mine.length >= 20 && mine.every((s) => s.department_name === 'Computer Science' && s.year === 3), 'student sees only own department and year');
+  assert.equal((await call(U.esha, 'GET', '/timetable')).json.slots.every((s) => s.department_name === 'Commerce'), true);
+  assert.ok((await call(U.facCs, 'GET', '/timetable?mine=true')).json.slots.every((s) => s.faculty_name === 'Prof. Kavitha S'));
+  assert.equal((await call(U.hodCs, 'GET', '/timetable?department_id=2&year=3')).status, 200);
+  assert.equal((await call(U.elec, 'GET', '/timetable')).status, 403);
+  const cs = (await call(U.hodCs, 'GET', '/departments')).json.departments.find((d) => d.code === 'CS').id;
+  const com = (await call(U.hodCs, 'GET', '/departments')).json.departments.find((d) => d.code === 'COM').id;
+  const room = (await call(U.hodCs, 'GET', '/rooms?q=SH-2')).json.rooms[0].id;
+  const faculty = (await call(U.hodCs, 'GET', '/users?role=faculty')).json.users.find((u) => u.email === U.facCs2).id;
+  const slot = { department_id: cs, year: 4, weekday: 6, start_time: '09:00', end_time: '10:00', subject: 'Project Work', faculty_id: faculty, room_id: room };
+  const ok = await call(U.hodCs, 'POST', '/timetable', slot);
+  assert.equal(ok.status, 201);
+  assert.equal((await call(U.hodCs, 'POST', '/timetable', { ...slot, faculty_id: null, room_id: null })).status, 409, 'same class twice');
+  assert.equal((await call(U.hodCs, 'POST', '/timetable', { ...slot, year: 2, faculty_id: null })).status, 409, 'room double-booked');
+  assert.equal((await call(U.hodCs, 'POST', '/timetable', { ...slot, year: 2, room_id: null })).status, 409, 'teacher double-booked');
+  assert.equal((await call(U.hodCs, 'POST', '/timetable', { ...slot, start_time: '10:00', end_time: '10:00' })).status, 400, 'end must be after start');
+  assert.equal((await call(U.hodCom, 'POST', '/timetable', { ...slot, weekday: 5 })).status, 403, 'other department HOD cannot edit');
+  assert.equal((await call(U.harini, 'POST', '/timetable', slot)).status, 403);
+  assert.equal((await call(U.hodCs, 'PATCH', `/timetable/${ok.json.id}`, { subject: 'Capstone Project' })).status, 200);
+  // the timetable feeds room availability: Seminar Hall 2 is used on Saturday 09:30 IST
+  const d = new Date(); d.setUTCDate(d.getUTCDate() + ((6 - d.getUTCDay() + 7) % 7 || 7));
+  const at = new Date(`${d.toISOString().slice(0, 10)}T04:00:00Z`).toISOString(); // 09:30 IST
+  const rooms = (await call(U.harini, 'GET', `/rooms?at=${encodeURIComponent(at)}`)).json.rooms;
+  assert.equal(rooms.find((r) => r.room_no === 'SH-2').status, 'occupied');
+  assert.equal(rooms.find((r) => r.room_no === 'SH-2').busy_reason, 'Capstone Project');
+  assert.equal((await call(U.hodCs, 'DELETE', `/timetable/${ok.json.id}`)).status, 200);
+  assert.equal((await call(U.hodCom, 'DELETE', '/timetable/1')).status, 403);
+  assert.equal(typeof com, 'number');
+});
+
+test('groups: members only, students add students, moderators can review, sole admin cannot leave', async () => {
+  const find = async (who, q) => (await call(who, 'GET', `/directory?q=${q}`)).json.people[0];
+  const anjali = await find(U.facCs, 'Anjali'), bhavana = await find(U.facCs, 'Bhavana'), fac2 = await find(U.facCs, 'Lakshmi');
+  const g = await call(U.facCs, 'POST', '/groups', { name: 'Project Team', description: 'Final year project', kind: 'project', member_ids: [anjali.id, fac2.id] });
+  assert.equal(g.status, 201);
+  const id = g.json.id;
+  assert.ok((await call(U.anjali, 'GET', '/groups')).json.groups.some((x) => x.id === id), 'added student sees the group');
+  assert.ok(!(await call(U.bhavana, 'GET', '/groups')).json.groups.some((x) => x.id === id), 'non-member does not');
+  assert.equal((await call(U.bhavana, 'GET', `/groups/${id}`)).status, 404);
+  assert.equal((await call(U.bhavana, 'POST', `/groups/${id}/messages`, { body: 'hi' })).status, 404);
+  assert.ok((await call(U.anjali, 'GET', '/notifications')).json.notifications.some((n) => n.title.startsWith('Added to group')));
+  assert.equal((await call(U.anjali, 'POST', `/groups/${id}/messages`, { body: 'Hello team' })).status, 201);
+  assert.equal((await call(U.anjali, 'POST', `/groups/${id}/messages`, { body: '   ' })).status, 400);
+  const msgs = (await call(U.facCs, 'GET', `/groups/${id}/messages`)).json.messages;
+  assert.equal(msgs.length, 1);
+  assert.equal(msgs[0].user_name, 'Anjali M');
+  assert.equal((await call(U.anjali, 'GET', `/groups/${id}/messages?after=${msgs[0].id}`)).json.messages.length, 0, 'polling returns only new messages');
+  // students: can add students, cannot add staff, cannot create staff groups
+  assert.equal((await call(U.anjali, 'POST', `/groups/${id}/members`, { user_ids: [bhavana.id] })).status, 403, 'plain members cannot add people');
+  assert.equal((await call(U.facCs, 'POST', `/groups/${id}/members`, { user_ids: [bhavana.id] })).status, 200);
+  const sg = await call(U.harini, 'POST', '/groups', { name: 'Study circle', kind: 'custom', member_ids: [anjali.id] });
+  assert.equal(sg.status, 201);
+  assert.equal((await call(U.harini, 'POST', '/groups', { name: 'With staff', member_ids: [fac2.id] })).status, 403, 'students cannot add staff');
+  assert.equal((await call(U.harini, 'POST', '/groups', { name: 'Staff only', kind: 'staff' })).status, 403);
+  assert.equal((await call(U.harini, 'GET', '/directory?q=Lakshmi')).json.people.length, 0, 'students do not find staff in the picker');
+  assert.equal((await call(U.elec, 'POST', '/groups', { name: 'Nope' })).status, 403);
+  // moderation: campus admin can read and remove, but is told to join to post
+  const mod = await call(U.campus, 'GET', '/groups?all=true');
+  assert.ok(mod.json.groups.some((x) => x.id === id));
+  assert.equal((await call(U.campus, 'GET', `/groups/${id}/messages`)).status, 200);
+  assert.equal((await call(U.campus, 'POST', `/groups/${id}/messages`, { body: 'x' })).status, 403);
+  assert.equal((await call(U.hodCom, 'GET', '/groups?all=true')).json.groups.some((x) => x.id === id), false, 'only moderators get all=true');
+  assert.equal((await call(U.bhavana, 'DELETE', `/groups/${id}/messages/${msgs[0].id}`)).status, 403, 'members delete only their own');
+  assert.equal((await call(U.campus, 'DELETE', `/groups/${id}/messages/${msgs[0].id}`)).status, 200);
+  assert.equal((await pool.query('SELECT count(*) AS n FROM group_messages WHERE id = $1 AND deleted_at IS NOT NULL', [msgs[0].id])).rows[0].n, 1, 'deleted messages are hidden, not erased');
+  // sole admin cannot leave, then can after promoting someone
+  const me = (await call(U.facCs, 'GET', '/auth/me')).json.user.id;
+  assert.equal((await call(U.facCs, 'DELETE', `/groups/${id}/members/${me}`)).status, 409);
+  assert.equal((await call(U.facCs, 'PATCH', `/groups/${id}/members/${anjali.id}`, { role: 'admin' })).status, 200);
+  assert.equal((await call(U.facCs, 'DELETE', `/groups/${id}/members/${me}`)).status, 200);
+  assert.equal((await call(U.anjali, 'DELETE', `/groups/${id}`)).status, 200, 'archived');
+  assert.ok(!(await call(U.anjali, 'GET', '/groups')).json.groups.some((x) => x.id === id));
+});
+
+test('results: draft marks stay private until published, then students see only their own', async () => {
+  const made = await call(U.facCs, 'POST', '/assessments', { title: 'Quiz 1', subject: 'Cloud Computing', year: 3, semester: 5, max_marks: 20, pass_marks: 8 });
+  assert.equal(made.status, 201);
+  const id = made.json.id;
+  assert.equal((await call(U.harini, 'POST', '/assessments', { title: 'x', subject: 'y', year: 3, max_marks: 10 })).status, 403, 'students cannot create');
+  assert.equal((await call(U.facCs, 'POST', '/assessments', { title: 'Bad', subject: 'y', year: 3, max_marks: 10, pass_marks: 50 })).status, 400);
+  const detail = (await call(U.facCs, 'GET', `/assessments/${id}`)).json;
+  assert.equal(detail.students.length, 3, 'roster is the 3 students of Computer Science year 3');
+  const [s1, s2, s3] = detail.students;
+  assert.equal((await call(U.facCs, 'PUT', `/assessments/${id}/scores`, { scores: [{ student_id: s1.student_id, marks: 25 }] })).status, 400, 'above maximum');
+  assert.equal((await call(U.facCs, 'PUT', `/assessments/${id}/scores`, { scores: [{ student_id: 999999, marks: 5 }] })).status, 400, 'not in this class');
+  assert.equal((await call(U.facCs, 'PUT', `/assessments/${id}/scores`, { scores: [{ student_id: s1.student_id, marks: 18 }, { student_id: s2.student_id, marks: 6 }] })).status, 200);
+  assert.equal((await call(U.facCs, 'POST', `/assessments/${id}/publish`, {})).status, 409, 'incomplete marks need confirmation');
+  assert.equal((await call(U.facCs, 'PUT', `/assessments/${id}/scores`, { scores: [{ student_id: s3.student_id, absent: true }] })).status, 200);
+  // other staff cannot read or change it
+  assert.equal((await call(U.facCs2, 'GET', `/assessments/${id}`)).status, 404);
+  assert.equal((await call(U.facCom, 'PUT', `/assessments/${id}/scores`, { scores: [] })).status, 403);
+  assert.equal((await call(U.hodCom, 'GET', `/assessments/${id}`)).status, 404, 'other department HOD');
+  assert.equal((await call(U.hodCs, 'GET', `/assessments/${id}`)).status, 200);
+  assert.equal((await call(U.campus, 'GET', `/assessments/${id}`)).status, 200, 'campus admin can read');
+  // before publishing, students do not see it
+  const before = (await call(U.harini, 'GET', '/my-results')).json.results;
+  assert.ok(!before.some((r) => r.subject === 'Cloud Computing'));
+  assert.equal((await call(U.harini, 'GET', `/assessments/${id}`)).status, 403);
+  assert.equal((await call(U.facCs, 'POST', `/assessments/${id}/publish`, {})).status, 200);
+  assert.equal((await call(U.facCs, 'PUT', `/assessments/${id}/scores`, { scores: [{ student_id: s1.student_id, marks: 19 }] })).status, 409, 'locked while published');
+  const mine = (await call(U.harini, 'GET', '/my-results')).json;
+  const row = mine.results.find((r) => r.subject === 'Cloud Computing');
+  assert.equal(row.marks, 18);
+  assert.equal(row.percentage, 90);
+  assert.equal(row.outcome, 'pass');
+  assert.ok(mine.summary.percentage > 0 && mine.results.some((r) => r.subject === 'Machine Learning'), 'sees the seeded published result too');
+  assert.equal((await call(U.bhavana, 'GET', '/my-results')).json.results.find((r) => r.subject === 'Cloud Computing').outcome, 'absent');
+  assert.equal((await call(U.anjali, 'GET', '/my-results')).json.results.find((r) => r.subject === 'Cloud Computing').outcome, 'fail');
+  assert.equal((await call(U.esha, 'GET', '/my-results')).json.results.some((r) => r.subject === 'Cloud Computing'), false, 'another department never sees it');
+  assert.ok((await call(U.harini, 'GET', '/notifications')).json.notifications.some((n) => n.title === 'Result published'));
+  assert.equal((await call(U.facCs, 'GET', '/my-results')).status, 403);
+  assert.match((await call(U.facCs, 'GET', `/assessments/${id}/export.csv`)).text, /^Roll no,Name,Marks/);
+  assert.equal((await call(U.facCs, 'DELETE', `/assessments/${id}`)).status, 409, 'published cannot be deleted');
+  assert.equal((await call(U.hodCs, 'POST', `/assessments/${id}/unpublish`)).status, 200, 'HOD can unpublish');
+  assert.ok(!(await call(U.harini, 'GET', '/my-results')).json.results.some((r) => r.subject === 'Cloud Computing'), 'hidden again');
+  assert.equal((await call(U.facCs, 'DELETE', `/assessments/${id}`)).status, 200);
+  assert.ok((await call(U.facCs2, 'GET', '/assessments')).json.assessments.every((a) => a.created_by_name === 'Prof. Lakshmi N'), 'faculty list only own work');
+});
+
+test('notice board: audience rules are respected', async () => {
+  const post = (who, body) => call(who, 'POST', '/announcements', body);
+  assert.equal((await post(U.harini, { title: 'Hi', body: 'Hello everyone', audience: 'all' })).status, 403);
+  assert.equal((await post(U.facCs, { title: 'Hi', body: 'Hello everyone', audience: 'all' })).status, 403);
+  assert.equal((await post(U.campus, { title: 'Exam hall rules', body: 'Carry your ID card.', audience: 'students', pinned: true })).status, 201);
+  assert.equal((await post(U.campus, { title: 'Staff meeting', body: 'Friday at 3 pm in the seminar hall.', audience: 'staff' })).status, 201);
+  assert.equal((await post(U.hodCs, { title: 'Everyone', body: 'Not allowed for an HOD', audience: 'all' })).status, 403);
+  assert.equal((await post(U.hodCs, { title: 'CS lab timings', body: 'Lab is open until 5 pm.', audience: 'department' })).status, 201);
+  assert.equal((await post(U.campus, { title: 'Old notice', body: 'Expired already', audience: 'all', expires_at: new Date(Date.now() - 3600000).toISOString() })).status, 201);
+  const titles = async (who) => (await call(who, 'GET', '/announcements')).json.announcements.map((n) => n.title);
+  const st = await titles(U.harini);
+  assert.ok(st.includes('Exam hall rules') && st.includes('CS lab timings') && !st.includes('Staff meeting') && !st.includes('Old notice'));
+  assert.ok(st.indexOf('Exam hall rules') < st.indexOf('CS lab timings') && st.indexOf('Welcome to CampusOps') < st.indexOf('CS lab timings'), 'pinned notices come before unpinned ones');
+  assert.ok(!(await titles(U.esha)).includes('CS lab timings'), 'another department does not see it');
+  const staff = await titles(U.facCs);
+  assert.ok(staff.includes('Staff meeting') && !staff.includes('Exam hall rules'));
+  assert.ok((await call(U.harini, 'GET', '/notifications')).json.notifications.some((n) => n.title === 'Notice: Exam hall rules'));
+  assert.ok(!(await call(U.facCs, 'GET', '/notifications')).json.notifications.some((n) => n.title === 'Notice: Exam hall rules'));
+  assert.ok((await call(U.harini, 'GET', '/dashboard')).json.data.announcements.length > 0, 'shown on the dashboard');
+  const mine = (await call(U.hodCs, 'GET', '/announcements')).json.announcements.find((n) => n.title === 'CS lab timings');
+  assert.equal((await call(U.hodCom, 'DELETE', `/announcements/${mine.id}`)).status, 403);
+  assert.equal((await call(U.hodCs, 'DELETE', `/announcements/${mine.id}`)).status, 200);
+});
+
+test('students can raise and follow their own complaints', async () => {
+  const form = (title) => { const f = new FormData(); f.append('title', title); f.append('description', 'The projector in the classroom does not switch on at all.'); f.append('category', 'it'); f.append('priority', 'high'); f.append('location', 'Room 201'); return f; };
+  const made = await call(U.harini, 'POST', '/complaints', form('Projector dead in 201'));
+  assert.equal(made.status, 201);
+  assert.ok((await call(U.harini, 'GET', '/complaints')).json.complaints.some((c) => c.id === made.json.id));
+  assert.ok(!(await call(U.anjali, 'GET', '/complaints')).json.complaints.some((c) => c.id === made.json.id), 'other students cannot see it');
+  assert.equal((await call(U.anjali, 'GET', `/complaints/${made.json.id}`)).status, 404);
+  assert.equal((await call('it@campus.test', 'GET', `/complaints/${made.json.id}`)).status, 200, 'the IT department sees it');
+  assert.equal((await call(U.harini, 'PATCH', `/complaints/${made.json.id}/assign`, { priority: 'low' })).status, 403);
+  assert.equal((await call(U.harini, 'GET', '/complaints/report')).status, 403);
+  await call('it@campus.test', 'PATCH', `/complaints/${made.json.id}/status`, { status: 'resolved', note: 'Replaced the lamp' });
+  assert.equal((await call(U.harini, 'PATCH', `/complaints/${made.json.id}/status`, { status: 'closed' })).status, 200, 'the student confirms the fix');
 });

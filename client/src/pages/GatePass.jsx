@@ -3,7 +3,7 @@ import { MapPin, QrCode } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { api } from '../lib/api.js';
 import { locate, useLoad, useTab } from '../lib/hooks.js';
-import { fmtDateTime, localInput, titleCase, toIso } from '../lib/format.js';
+import { fmtDateTime, localInput, titleCase, toIso, SHIFT_SHORT } from '../lib/format.js';
 import MapPicker from '../components/MapPicker.jsx';
 import { Badge, DataTable, DecisionModal, Empty, ErrorBanner, Field, Input, Modal, PageHeader, Select, Spinner, Submit, Tabs, Textarea, useAction, useToast } from '../components/ui.jsx';
 
@@ -14,9 +14,10 @@ function PassTicket({ pass, onClose }) {
       <div className="ticket rounded border border-line p-5 text-center">
         <div className="mb-1 flex justify-center"><Badge status={pass.effective_status} /></div>
         <p className="text-lg font-semibold text-primary">{pass.student_name}</p>
-        <p className="font-mono text-sm text-ink-soft">{pass.roll_no} · {pass.department_name}</p>
+        <p className="font-mono text-sm text-ink-soft">{pass.roll_no} · {pass.department_name}{pass.shift ? ` · ${SHIFT_SHORT[pass.shift] || pass.shift}` : ''}{pass.is_hosteller ? ' · Hosteller' : ' · Day Scholar'}</p>
         <div className="my-4 grid place-items-center">
           {qr.loading ? <Spinner label="Loading QR" /> : qr.error ? <ErrorBanner error={qr.error} /> : <img src={qr.data.dataUrl} alt="Gate pass QR code" className="h-56 w-56" />}
+          {qr.data && <p className="mt-1 break-all font-mono text-xs text-ink-soft select-all">Code: {qr.data.code}</p>}
         </div>
         <div className="border-t border-dashed border-line pt-3 text-sm">
           <div><span className="text-ink-soft">Leave:</span> {fmtDateTime(pass.out_at)}</div>

@@ -16,7 +16,7 @@ export const config = {
   dbSsl: process.env.DB_SSL === 'true',
   jwtSecret: process.env.JWT_SECRET || 'dev-only-secret-change-me',
   tz: process.env.CAMPUS_TZ || 'Asia/Kolkata',
-  campusName: process.env.CAMPUS_NAME || 'Your Campus',
+  campusName: process.env.CAMPUS_NAME || 'SDNB Vaishnav College for Women (Autonomous), Chromepet',
   demoMode: process.env.DEMO_MODE === 'true',
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
   uploadDir: path.resolve(here, '..', process.env.UPLOAD_DIR || 'uploads'),
@@ -28,6 +28,6 @@ export const config = {
     port: Number(process.env.SMTP_PORT || 587),
     user: process.env.SMTP_USER || '',
     pass: process.env.SMTP_PASS || '',
-    from: process.env.SMTP_FROM || 'CampusOps <no-reply@campusops.local>',
+    from: process.env.SMTP_FROM || 'SDNBVC CampusOps <no-reply@sdnbvc.edu.in>',
   },
 };

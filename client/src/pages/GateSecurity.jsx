@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { CheckCircle2, LogIn, LogOut, ShieldAlert, XCircle } from 'lucide-react';
+import { CheckCircle2, Download, LogIn, LogOut, ShieldAlert, XCircle } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
-import { api } from '../lib/api.js';
+import { api, qs } from '../lib/api.js';
 import { locate, useLoad } from '../lib/hooks.js';
 import { fmtDateTime, titleCase } from '../lib/format.js';
 import QrScanner from '../components/QrScanner.jsx';
-import { Badge, DataTable, Empty, ErrorBanner, PageHeader, Spinner, Submit, useAction, useToast } from '../components/ui.jsx';
+import { Badge, DataTable, Empty, ErrorBanner, Field, Input, PageHeader, Select, Spinner, Submit, useAction, useToast } from '../components/ui.jsx';
 
 export function GateScan() {
   const { settings } = useAuth();
@@ -76,29 +76,43 @@ export function GateScan() {
 }
 
 export function Movements() {
-  const [only, setOnly] = useState('all');
+  const [f, setF] = useState({ q: '', status: '', from: '', to: '' });
+  const [page, setPage] = useState(0);
+  const size = 25;
   const out = useLoad(() => api('/gatepasses?outside=true'), []);
-  const log = useLoad(() => api('/gatepasses/movements'), []);
-  const rows = (log.data?.movements || []).filter((m) => only === 'all' || (only === 'outside' ? m.status === 'exited' : m.effective_status === 'overdue' || m.exit_geo_ok === false || m.return_geo_ok === false));
+  const log = useLoad(() => api(`/gatepasses/movements${qs({ ...f, limit: size, offset: page * size })}`), [f.q, f.status, f.from, f.to, page]);
+  const change = (k) => (e) => { setPage(0); setF({ ...f, [k]: e.target.value }); };
+  const total = log.data?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / size));
+  const who = (p) => <><div className="font-medium">{p.student_name}</div><div className="font-mono text-xs text-ink-soft">{p.roll_no}</div></>;
   return (
     <>
-      <PageHeader title="Movement log" subtitle="Who has left campus, who is back, and who is overdue." />
+      <PageHeader title="Movement log" subtitle="Every exit and return is kept permanently. Search any date range." />
       <h2 className="mb-2 font-semibold text-primary">Outside campus now ({out.data?.passes.length ?? 0})</h2>
       <ErrorBanner error={out.error} onRetry={out.reload} />
       {out.loading && !out.data ? <Spinner /> : <DataTable rows={out.data?.passes} empty={<div className="card"><Empty title="Everyone is on campus" /></div>} columns={[
-        { key: 's', label: 'Student', render: (p) => <><div className="font-medium">{p.student_name}</div><div className="font-mono text-xs text-ink-soft">{p.roll_no}</div></> },
+        { key: 's', label: 'Student', render: who },
         { key: 'exit_at', label: 'Left at', render: (p) => fmtDateTime(p.exit_at) },
         { key: 'expected_return_at', label: 'Back by', render: (p) => fmtDateTime(p.expected_return_at) },
         { key: 'st', label: 'Status', render: (p) => <Badge status={p.effective_status} /> },
       ]} />}
-      <div className="mb-2 mt-8 flex items-center justify-between"><h2 className="font-semibold text-primary">All movements</h2>
-        <select aria-label="Filter movements" className="input !w-auto" value={only} onChange={(e) => setOnly(e.target.value)}><option value="all">Everything</option><option value="outside">Currently outside</option><option value="flagged">Overdue or flagged</option></select></div>
-      {log.loading && !log.data ? <Spinner /> : <DataTable rows={rows} empty={<div className="card"><Empty title="No movements recorded yet" /></div>} columns={[
-        { key: 's', label: 'Student', render: (p) => <><div className="font-medium">{p.student_name}</div><div className="font-mono text-xs text-ink-soft">{p.roll_no}</div></> },
+      <div className="mb-3 mt-8 flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold text-primary">History ({total} records)</h2>
+        <a className="btn-secondary btn-sm" href={`/api/gatepasses/movements${qs({ ...f, format: 'csv' })}`}><Download className="h-4 w-4" aria-hidden /> Download CSV</a></div>
+      <div className="mb-4 grid gap-3 sm:grid-cols-4">
+        <Field label="Search"><Input placeholder="Name or roll no" value={f.q} onChange={change('q')} /></Field>
+        <Field label="From"><Input type="date" value={f.from} onChange={change('from')} /></Field>
+        <Field label="To"><Input type="date" value={f.to} onChange={change('to')} /></Field>
+        <Field label="Show"><Select value={f.status} onChange={change('status')}><option value="">Everything</option><option value="outside">Currently outside</option><option value="returned">Returned</option><option value="late">Late or overdue</option><option value="flagged">Scanned outside the fence</option></Select></Field>
+      </div>
+      <ErrorBanner error={log.error} onRetry={log.reload} />
+      {log.loading && !log.data ? <Spinner /> : <DataTable rows={log.data?.movements} empty={<div className="card"><Empty title="No movements match" hint="Try a wider date range." /></div>} columns={[
+        { key: 's', label: 'Student', render: who },
         { key: 'exit_at', label: 'Exit', render: (p) => <>{fmtDateTime(p.exit_at)}{p.exit_geo_ok === false && <div><Badge tone="warn" label="Scanned outside fence" /></div>}</> },
         { key: 'return_at', label: 'Return', render: (p) => <>{fmtDateTime(p.return_at)}{p.return_geo_ok === false && <div><Badge tone="warn" label="Scanned outside fence" /></div>}</> },
+        { key: 'reason', label: 'Reason', render: (p) => `${titleCase(p.type)}: ${p.reason}` },
         { key: 'st', label: 'Status', render: (p) => <Badge status={p.effective_status} /> },
       ]} />}
+      {total > size && <div className="mt-3 flex items-center justify-between text-sm"><button className="btn-secondary btn-sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page + 1} of {pages}</span><button className="btn-secondary btn-sm" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>Next</button></div>}
     </>
   );
 }

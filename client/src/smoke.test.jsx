@@ -21,14 +21,14 @@ const USERS = {
   campus_admin: 'campusadmin@campus.test', event_coordinator: 'coordinator@campus.test', maintenance: 'electrical@campus.test', super_admin: 'admin@campus.test',
 };
 const ROUTES = {
-  student: ['/', '/gate-pass', '/gate-pass?tab=new', '/latecomers', '/rooms', '/events', '/events?tab=registrations', '/events/1', '/complaints', '/notifications', '/profile'],
-  faculty: ['/', '/gate-pass', '/gate-pass?tab=history', '/latecomers', '/rooms', '/bookings', '/bookings?tab=mine', '/bookings?tab=calendar', '/events', '/events?tab=mine', '/events?tab=attendance', '/complaints', '/complaints?tab=mine', '/complaints/1', '/notifications', '/profile'],
-  hod: ['/', '/gate-pass', '/latecomers', '/latecomers?tab=repeat', '/rooms', '/bookings', '/bookings?tab=approvals', '/events', '/events?tab=approvals', '/events/2', '/complaints', '/complaints?tab=report', '/movements'],
-  security: ['/', '/scan', '/movements', '/latecomers', '/rooms', '/bookings', '/complaints'],
-  campus_admin: ['/', '/gate-pass', '/scan', '/movements', '/latecomers', '/latecomers?tab=repeat', '/rooms', '/bookings', '/bookings?tab=approvals', '/bookings?tab=all', '/events', '/events?tab=approvals', '/events?tab=mine', '/complaints', '/complaints/2', '/complaints?tab=report'],
-  event_coordinator: ['/', '/rooms', '/bookings', '/bookings?tab=new', '/events', '/events?tab=mine', '/events?tab=attendance', '/events/1', '/complaints'],
-  maintenance: ['/', '/complaints', '/complaints/1', '/rooms'],
-  super_admin: ['/', '/admin', '/admin?tab=departments', '/admin?tab=geofence', '/latecomers', '/rooms', '/bookings', '/events', '/complaints', '/movements'],
+  student: ['/timetable', '/results', '/groups', '/groups/1', '/notices', '/complaints', '/profile', '/', '/gate-pass', '/gate-pass?tab=new', '/latecomers', '/rooms', '/events', '/events?tab=registrations', '/events/1', '/notifications', '/profile'],
+  faculty: ['/timetable', '/results', '/groups', '/groups/1', '/notices', '/', '/gate-pass', '/gate-pass?tab=history', '/latecomers', '/rooms', '/bookings', '/bookings?tab=mine', '/bookings?tab=calendar', '/events', '/events?tab=mine', '/events?tab=attendance', '/complaints', '/complaints?tab=mine', '/complaints/1', '/notifications', '/profile'],
+  hod: ['/timetable', '/results', '/groups', '/groups/3', '/notices', '/', '/gate-pass', '/latecomers', '/latecomers?tab=repeat', '/rooms', '/bookings', '/bookings?tab=approvals', '/events', '/events?tab=approvals', '/events/2', '/complaints', '/complaints?tab=report', '/movements'],
+  security: ['/groups', '/notices', '/profile', '/', '/scan', '/movements', '/latecomers', '/rooms', '/bookings', '/complaints'],
+  campus_admin: ['/timetable', '/results', '/groups', '/notices', '/', '/gate-pass', '/scan', '/movements', '/latecomers', '/latecomers?tab=repeat', '/rooms', '/bookings', '/bookings?tab=approvals', '/bookings?tab=all', '/events', '/events?tab=approvals', '/events?tab=mine', '/complaints', '/complaints/2', '/complaints?tab=report'],
+  event_coordinator: ['/timetable', '/groups', '/notices', '/', '/rooms', '/bookings', '/bookings?tab=new', '/events', '/events?tab=mine', '/events?tab=attendance', '/events/1', '/complaints'],
+  maintenance: ['/groups', '/notices', '/', '/complaints', '/complaints/1', '/rooms'],
+  super_admin: ['/admin?tab=activity', '/timetable', '/results', '/groups', '/notices', '/', '/admin', '/admin?tab=departments', '/admin?tab=geofence', '/latecomers', '/rooms', '/bookings', '/events', '/complaints', '/movements'],
 };
 
 async function signIn(role) {
@@ -63,3 +63,20 @@ for (const [role, routes] of Object.entries(ROUTES)) {
     }
   });
 }
+
+describe('interaction', () => {
+  it('faculty can open an assessment and sees the marks entry grid', async () => {
+    if (!alive) throw new Error('API not reachable');
+    await signIn('faculty');
+    const { default: App } = await import('./App.jsx');
+    const { AuthProvider } = await import('./lib/auth.jsx');
+    const { ToastProvider } = await import('./components/ui.jsx');
+    const { fireEvent } = await import('@testing-library/react');
+    render(<MemoryRouter initialEntries={['/results']}><AuthProvider><ToastProvider><App /></ToastProvider></AuthProvider></MemoryRouter>);
+    const btn = await screen.findAllByRole('button', { name: /Enter marks|^View$/ }, { timeout: 8000 });
+    fireEvent.click(btn[0]);
+    await waitFor(() => expect(screen.getByText(/Roll no/)).toBeTruthy(), { timeout: 8000 });
+    expect(document.body.textContent).toMatch(/Machine Learning|Data Analytics/);
+    cleanup();
+  }, 30000);
+});

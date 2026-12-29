@@ -4,8 +4,15 @@ import { useAuth } from '../lib/auth.jsx';
 import { Field, Input, Submit, ErrorBanner } from '../components/ui.jsx';
 
 const DEMO = [
-  ['Student', 'student@campus.test'], ['Faculty', 'faculty.cs@campus.test'], ['HOD', 'hod.cs@campus.test'], ['Security', 'security@campus.test'],
-  ['Campus Admin', 'campusadmin@campus.test'], ['Event Coordinator', 'coordinator@campus.test'], ['Maintenance', 'electrical@campus.test'], ['Super Admin', 'admin@campus.test'],
+  ['Student (Shift I - CS)', 'student@sdnbvc.edu.in'],
+  ['Student (Shift II - BBA)', 'gayathri@sdnbvc.edu.in'],
+  ['Faculty (IT Block - CS)', 'faculty.cs@sdnbvc.edu.in'],
+  ['HOD (Computer Science)', 'hod.cs@sdnbvc.edu.in'],
+  ['Security (Main Gate)', 'security@sdnbvc.edu.in'],
+  ['Campus Admin', 'campusadmin@sdnbvc.edu.in'],
+  ['Event Coordinator', 'coordinator@sdnbvc.edu.in'],
+  ['Maintenance (Electrical)', 'electrical@sdnbvc.edu.in'],
+  ['Principal / Super Admin', 'admin@sdnbvc.edu.in'],
 ];
 
 export default function Login() {
@@ -27,10 +34,10 @@ export default function Login() {
       <div className="hidden flex-col justify-between bg-primary p-10 text-white md:flex">
         <div className="flex items-center gap-2 text-xl font-semibold"><span className="grid h-9 w-9 place-items-center rounded bg-accent">C</span> CampusOps</div>
         <div>
-          <h1 className="max-w-md text-4xl font-semibold leading-tight">One place for every gate, hall, event and repair on campus.</h1>
-          <p className="mt-4 max-w-md text-white/75">Late arrivals, classrooms, hall bookings, gate passes, events and complaints, each with the right people approving and tracking them.</p>
+          <h1 className="max-w-md text-4xl font-semibold leading-tight">SDNB Vaishnav College for Women (Autonomous), Chromepet.</h1>
+          <p className="mt-4 max-w-md text-white/75">Unified campus operations across Aided, Shift I & Shift II — covering Golden Jubilee, IT, Aided, Evening, Autonomous, Garden & Media Blocks, Main Auditorium, Indoor Stadium, and Girls Hostel.</p>
         </div>
-        <p className="text-sm text-white/60">Sign in with the account your campus administrator created for you.</p>
+        <p className="text-sm text-white/60">Sign in with your @sdnbvc.edu.in institutional account.</p>
       </div>
       <div className="flex items-center justify-center p-6">
         <div className="w-full max-w-sm">

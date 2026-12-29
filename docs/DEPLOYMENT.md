@@ -42,3 +42,15 @@ Open the Render URL and sign in. HTTPS is provided by the platform, which is req
 
 ## Other hosts
 Any host that can run Node 20+ and reach a PostgreSQL database works the same way: build the client, set the environment variables, run `npm start`.
+
+## Updating a site that is already live
+1. Replace the changed files in your GitHub repository (do not upload your own `.env`).
+2. Render redeploys automatically (or press **Manual Deploy**).
+3. On start the server **upgrades the database by itself**: new tables are added, existing data is untouched. No manual step is needed.
+4. Optional, once: to add demo timetable, groups, notices and results to an existing database, run from your computer:
+   `DATABASE_URL="<neon string>" DB_SSL=true npm run db:seed-extra --prefix server`
+5. Set the campus boundary in the app (Administration, Campus boundary) or run:
+   `DATABASE_URL="<neon string>" DB_SSL=true npm run db:fence --prefix server -- 12.9559 80.1452 250`
+6. Reload the browser with Ctrl+F5 so the new screens load.
+
+Take a backup first (`scripts/backup.sh`, see `docs/DATA_MANAGEMENT.md`).

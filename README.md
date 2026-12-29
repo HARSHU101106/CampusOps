@@ -11,7 +11,21 @@ One web application for six campus operations, with eight role-based dashboards.
 | 5. Events | Create, approve, register (individual or team), QR attendance, feedback, PDF certificates |
 | 6. Complaints | Raise with photo, auto-route to a department, assign, track, resolve, report |
 
+Also included:
+
+| Feature | What it does |
+|---|---|
+| Timetable | Students see their class timetable; faculty see their teaching; HODs and admins edit it with clash checks (class, room, teacher). It also marks rooms as in use. |
+| Results | Faculty and HODs enter marks (grid or paste from a spreadsheet) and **publish** them; students see only their own published results with percentage, pass/fail and class average |
+| Groups | Class, club, project and staff groups with a message board, member roles and moderation |
+| Notice board | Announcements for everyone, students, staff or one department, with pinning and expiry |
+| Student complaints | Students can also raise and follow complaints |
+| Past records | Searchable movement log (date range, status, CSV), full late-arrival history, permanent activity log |
+| Safe database | Records are never deleted, the database upgrades itself on start, backup script included |
+
 Roles: Super Admin, Campus Administrator, HOD, Faculty / Staff, Student, Security, Maintenance Staff, Event Coordinator.
+
+**Built for:** SDNB Vaishnav College for Women, Chromepet, Chennai (the campus boundary is preset there; check it on the map).
 
 **Stack:** React + Vite + Tailwind CSS (client) · Node.js + Express (API) · PostgreSQL · JWT in an HTTP-only cookie · Leaflet + OpenStreetMap · `qrcode` and `html5-qrcode` · PDFKit.
 
@@ -69,9 +83,12 @@ More accounts exist (see the "Demo accounts" box on the sign-in page). **Delete 
 3. Back as Student → My passes → **Show QR**.
 4. Sign in as **Security** → Gate scan → type or scan the code → **Let student out**. Scan again to log the return.
 
-> **Set your real campus boundary:** sign in as Super Admin → Administration → Campus boundary, click the map on your campus, set the radius, Save. The demo boundary is a placeholder.
+> **Check the campus boundary:** it is preset to the college in Chromepet (about 12.9559, 80.1452, radius 250 m) from public map listings. Sign in as Super Admin → Administration → Campus boundary, look at the map, click the centre of the campus, adjust the radius, Save. Or from the command line: `npm run db:fence -- 12.9559 80.1452 250`.
 
 ---
+
+### Upgrading a database that already has data
+Deploy the new code. The server applies new tables automatically when it starts and never touches existing rows. To add the demo timetable, groups, notices and results to an existing demo database, run `npm run db:seed-extra` once (it only fills tables that are empty). Details: `docs/DATA_MANAGEMENT.md`.
 
 ## 2. Run it as one production server
 
@@ -111,8 +128,8 @@ campusops/
 │   │   ├── middleware/    Authentication and role checks
 │   │   └── lib/           Notifications, geo-fence maths, CSV, uploads, booking clash check
 │   └── tests/             API integration tests
-├── docs/                  API.md, DATABASE.md (ER diagram), ARCHITECTURE.md, DEPLOYMENT.md, TESTING.md
-└── scripts/gen-api-doc.mjs
+├── docs/                  API.md, DATABASE.md (ER diagram), ARCHITECTURE.md, DEPLOYMENT.md, DATA_MANAGEMENT.md, TESTING.md
+└── scripts/               gen-api-doc.mjs, backup.sh
 ```
 
 ## 5. How the main rules work
@@ -127,5 +144,25 @@ campusops/
 - Browser GPS can be spoofed by a determined user, and indoor accuracy varies. It is a deterrent and an audit trail, not a guarantee.
 - There is no self-service "forgot password"; the Super Admin resets passwords (Administration → Users).
 - Email, QR scanning by camera and GPS need HTTPS in real deployments (hosting platforms provide it). `http://localhost` is allowed by browsers for development.
-- The classroom timetable is a simple weekly grid loaded by the seed script; there is no timetable editor screen yet.
+- Group messages refresh every few seconds; they are not instant push chat.
+- Results hold one subject per assessment. There is no grade-point or rank calculation yet.
 - Photos are stored on the server disk. On hosts with temporary disks (many free tiers) uploaded photos are lost on redeploy; use a persistent disk or object storage for real use.
+
+---
+
+## SDNB Vaishnav College for Women (Autonomous), Chromepet — Deployment Configuration
+
+This build is pre-configured with authentic **SDNBVC** infrastructure, shifts, and operational workflows while retaining 100% of CampusOps modules:
+
+- **Campus Blocks & Room Numbering:**
+  - **IT Block:** `M1`–`M12`, `M-LAB1`–`M-LAB4`
+  - **Aided Block:** `S1`–`S15` + Physics, Chemistry, Plant Biology, and Nutrition Labs
+  - **Evening Block (Shift II):** `S16`–`S30` (continuous `S` series from Aided Block)
+  - **Autonomous Block:** `SB1`–`SB12`, `SB-COE`
+  - **Garden Block:** Floor-wise `A1`–`A8` (1st Fl), `B1`–`B8` (2nd Fl), `C1`–`C8` (3rd Fl), `D1`–`D8` (4th Fl) + Garden Block Seminar Hall (`GB-SH1`)
+  - **Golden Jubilee Block:** 2 Seminar Halls (`GJB-SH1`, `GJB-SH2`), Central Automated RFID/Koha Library (`GJB-LIB`), Digital Research Lab (`GJB-DRL`), IQAC Conference Hall (`GJB-CONF`)
+  - **Media Block:** Mini Auditorium (`MB-MINI-AUD`), Viscom Preview Theatre, Production Studio, Editing Lab
+  - **Standalone Venues:** Main Auditorium (`AUD-MAIN`), Indoor Stadium (`SPORTS-IND`), Girls Hostel (`HOSTEL-HALL`, `HOSTEL-LAB`)
+- **Shifts & Timings:** Aided & Shift I (`08:20 – 12:50`), Shift II (`13:00 – 17:30`)
+- **Departments:** 30 Academic UG/PG departments + 8 Service departments (`ELEC`, `PLMB`, `HKP`, `ITS`, `CIV`, `HOSTEL`, `LIB`, `SPORTS`)
+- **Default Institutional Accounts (`@sdnbvc.edu.in`):** Default seed password is set via `DEMO_PASSWORD` in `server/.env` (change before production and set `DEMO_MODE=false` + `NODE_ENV=production`).

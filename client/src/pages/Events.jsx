@@ -67,7 +67,7 @@ function Registrations() {
   const { data, error, loading, reload } = useLoad(() => api('/events/my/registrations'), []);
   const [qr, setQr] = useState(null);
   const [fb, setFb] = useState(null);
-  const showQr = async (r) => { try { const q = await api(`/events/registrations/${r.registration_id}/qr`); setQr({ ...r, dataUrl: q.dataUrl }); } catch (e) { toast(e.message, 'bad'); } };
+  const showQr = async (r) => { try { const q = await api(`/events/registrations/${r.registration_id}/qr`); setQr({ ...r, dataUrl: q.dataUrl, code: q.code }); } catch (e) { toast(e.message, 'bad'); } };
   return (
     <>
       <ErrorBanner error={error} onRetry={reload} />
@@ -82,7 +82,7 @@ function Registrations() {
             {r.certificate_ready && <a className="btn-accent btn-sm" href={`/api/events/${r.event_id}/certificate`}><Download className="h-4 w-4" aria-hidden /> Certificate</a>}
           </div>) },
       ]} />}
-      {qr && <Modal title={qr.title} onClose={() => setQr(null)}><div className="text-center"><img src={qr.dataUrl} alt="Entry QR code" className="mx-auto h-56 w-56" /><p className="mt-2 text-sm text-ink-soft">Show this at the event entrance. {qr.team_name ? `Each team member has their own QR.` : ''}</p></div></Modal>}
+      {qr && <Modal title={qr.title} onClose={() => setQr(null)}><div className="text-center"><img src={qr.dataUrl} alt="Entry QR code" className="mx-auto h-56 w-56" /><p className="mt-1 break-all font-mono text-xs text-ink-soft select-all">Code: {qr.code}</p><p className="mt-2 text-sm text-ink-soft">Show this at the event entrance. {qr.team_name ? `Each team member has their own QR.` : ''}</p></div></Modal>}
       {fb && <FeedbackModal event={{ id: fb.event_id, title: fb.title }} onClose={() => setFb(null)} onDone={reload} />}
     </>
   );

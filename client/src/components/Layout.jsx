@@ -36,7 +36,7 @@ export default function Layout() {
     <nav aria-label="Main" className="flex h-full flex-col bg-primary p-3 text-sm">
       <Link to="/" className="mb-5 flex items-center gap-2 px-2 pt-2 text-white">
         <span className="grid h-8 w-8 place-items-center rounded bg-accent font-semibold">C</span>
-        <span className="text-lg font-semibold">CampusOps</span>
+        <div><div className="text-base font-semibold leading-tight">CampusOps</div><div className="text-[11px] text-white/65">SDNBVC Chromepet</div></div>
       </Link>
       <div className="flex-1 space-y-1 overflow-y-auto">{items.map((n) => link(n, 'flex min-h-[44px] items-center gap-3 rounded px-3 font-medium transition-colors'))}</div>
       <div className="mt-3 border-t border-white/15 pt-3 text-white">

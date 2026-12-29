@@ -4,17 +4,17 @@ import { Download, ImagePlus, Plus } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { api, qs } from '../lib/api.js';
 import { useLoad, useTab } from '../lib/hooks.js';
-import { fmtDateTime, titleCase } from '../lib/format.js';
+import { fmtDateTime, titleCase, CAMPUS_BLOCKS } from '../lib/format.js';
 import { Badge, DataTable, Empty, ErrorBanner, Field, Input, Modal, PageHeader, Select, Spinner, Submit, Tabs, Textarea, useAction, useToast } from '../components/ui.jsx';
 
 const RAISERS = ['student', 'faculty', 'hod', 'campus_admin', 'security', 'event_coordinator', 'maintenance'];
-const CATEGORIES = ['electrical', 'plumbing', 'housekeeping', 'it', 'civil', 'other'];
-const CAT_LABEL = { it: 'IT / network', civil: 'Civil / furniture' };
+const CATEGORIES = ['electrical', 'plumbing', 'housekeeping', 'it', 'civil', 'hostel', 'library', 'sports', 'other'];
+const CAT_LABEL = { it: 'IT / Lab Support', civil: 'Civil / Furniture', hostel: 'Girls Hostel', library: 'Central Library (GJB)', sports: 'Indoor Stadium / Sports' };
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
 
 function RaiseModal({ onClose, onDone }) {
   const { busy, run } = useAction();
-  const [f, setF] = useState({ title: '', description: '', category: '', priority: 'medium', location: '' });
+  const [f, setF] = useState({ title: '', description: '', category: '', priority: 'medium', block: '', location: '' });
   const [file, setFile] = useState(null);
   const [fileErr, setFileErr] = useState('');
   const [errors, setErrors] = useState({});
@@ -39,10 +39,11 @@ function RaiseModal({ onClose, onDone }) {
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Field label="What is the problem?" error={errors.title}><Input value={f.title} maxLength={120} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="e.g. Projector not turning on" /></Field>
         <Field label="Details" error={errors.description}><Textarea rows={4} value={f.description} maxLength={1500} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Category" error={errors.category}><Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}><option value="">Choose</option>{CATEGORIES.map((c) => <option key={c} value={c}>{CAT_LABEL[c] || titleCase(c)}</option>)}</Select></Field>
           <Field label="Priority" error={errors.priority}><Select value={f.priority} onChange={(e) => setF({ ...f, priority: e.target.value })}>{PRIORITIES.map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}</Select></Field>
-          <Field label="Location" error={errors.location}><Input value={f.location} maxLength={120} onChange={(e) => setF({ ...f, location: e.target.value })} placeholder="Room 201" /></Field>
+          <Field label="Block / Campus Zone" error={errors.block}><Select value={f.block} onChange={(e) => setF({ ...f, block: e.target.value })}><option value="">Select block</option>{CAMPUS_BLOCKS.map((b) => <option key={b} value={b}>{b}</option>)}</Select></Field>
+          <Field label="Room / Exact Location" error={errors.location}><Input value={f.location} maxLength={120} onChange={(e) => setF({ ...f, location: e.target.value })} placeholder="e.g. M3, S12, A4, GJB-SH1" /></Field>
         </div>
         <Field label="Photo (optional)" error={fileErr} hint="JPG, PNG or WebP, up to 3 MB. A photo helps the repair team find the problem faster.">
           <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={pick} className="input py-2 file:mr-3 file:rounded file:border-0 file:bg-primary-soft file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-primary" />
@@ -84,8 +85,8 @@ export default function Complaints() {
   const { user } = useAuth();
   const canRaise = RAISERS.includes(user.role);
   const isWorker = user.role === 'maintenance';
-  const isStudent = user.role === 'student';
   const canReport = ['campus_admin', 'super_admin', 'hod'].includes(user.role);
+  const isStudent = user.role === 'student';
   const tabs = [isWorker ? 'queue' : isStudent ? 'mine' : 'all', ...(canRaise && !isWorker && !isStudent ? ['mine'] : []), ...(canReport ? ['report'] : [])];
   const [tab, setTab] = useTab(tabs, tabs[0]);
   const [f, setF] = useState({ status: '', priority: '', category: '' });
@@ -101,7 +102,7 @@ export default function Complaints() {
   ];
   return (
     <>
-      <PageHeader title="Complaints" subtitle={isWorker ? 'Jobs for your department. Open one to update its progress.' : isStudent ? 'Report a problem on campus and follow it until it is fixed.' : 'Report problems around campus and follow them until they are fixed.'} actions={canRaise && <button className="btn-primary" onClick={() => setModal(true)}><Plus className="h-4 w-4" aria-hidden /> Register complaint</button>} />
+      <PageHeader title="Complaints" subtitle={isWorker ? 'Jobs for your department. Open one to update its progress.' : isStudent ? 'Report a problem in your classroom, lab or campus and follow it until it is fixed.' : 'Report problems around campus and follow them until they are fixed.'} actions={canRaise && <button className="btn-primary" onClick={() => setModal(true)}><Plus className="h-4 w-4" aria-hidden /> Register complaint</button>} />
       <Tabs value={tab} onChange={setTab} tabs={tabs.map((k) => ({ key: k, label: { all: 'All complaints', queue: 'My queue', mine: isStudent ? 'My complaints' : 'Raised by me', report: 'Reports' }[k] }))} />
       {tab === 'report' ? <Report /> : (
         <>

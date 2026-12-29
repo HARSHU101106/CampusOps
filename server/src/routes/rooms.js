@@ -9,7 +9,8 @@ import { audit } from '../lib/notify.js';
 
 const router = Router();
 const MANAGE = ['super_admin', 'campus_admin'];
-const TYPES = ['classroom', 'lab', 'seminar_hall', 'auditorium'];
+const TYPES = ['classroom', 'lab', 'seminar_hall', 'auditorium', 'library', 'sports', 'hostel'];
+export const BLOCKS = ['IT Block', 'Aided Block', 'Evening Block', 'Autonomous Block', 'Garden Block', 'Golden Jubilee Block', 'Media Block', 'Main Auditorium', 'Indoor Stadium', 'Girls Hostel'];
 
 /** Adds status = available | occupied (+ busy_until, busy_reason) for the moment `at`. */
 async function withAvailability(rooms, at) {
@@ -22,8 +23,10 @@ async function withAvailability(rooms, at) {
       [ids, at]
     ),
     query(
-      `WITH t AS (SELECT ($2::timestamptz AT TIME ZONE $3) AS local)
-       SELECT s.room_id, s.label, to_char(s.end_time,'HH24:MI') AS until FROM room_schedule s, t
+      `WITH t AS (SELECT ($2::timestamptz AT TIME ZONE $3) AS local),
+            s AS (SELECT room_id, weekday, start_time, end_time, label FROM room_schedule
+                  UNION ALL SELECT room_id, weekday, start_time, end_time, subject FROM timetable_slots WHERE room_id IS NOT NULL)
+       SELECT s.room_id, s.label, to_char(s.end_time,'HH24:MI') AS until FROM s, t
         WHERE s.room_id = ANY($1::int[]) AND s.weekday = EXTRACT(DOW FROM t.local)
           AND s.start_time <= t.local::time AND s.end_time > t.local::time`,
       [ids, at, config.tz]
@@ -45,16 +48,17 @@ router.get('/rooms', async (req, res) => {
   w.add('r.active');
   const q = req.query;
   if (TYPES.includes(q.type)) w.add('r.type = ?', q.type);
+  if (q.block) w.add('r.block = ?', String(q.block));
   if (q.min_capacity) w.add('r.capacity >= ?', Number(q.min_capacity) || 0);
   if (q.floor !== undefined && q.floor !== '') w.add('r.floor = ?', Number(q.floor));
   if (q.facilities) w.add('r.facilities @> ?::text[]', String(q.facilities).split(',').map((f) => f.trim()).filter(Boolean));
-  if (q.q) w.add('(r.room_no ILIKE ? OR r.name ILIKE ?)', `%${q.q}%`, `%${q.q}%`);
+  if (q.q) w.add('(r.room_no ILIKE ? OR r.name ILIKE ? OR r.block ILIKE ?)', `%${q.q}%`, `%${q.q}%`, `%${q.q}%`);
   const at = q.at ? new Date(q.at) : new Date();
   if (Number.isNaN(at.getTime())) throw new HttpError(400, 'Invalid date/time.');
-  const { rows } = await query(`SELECT r.* FROM rooms r ${w.clause} ORDER BY r.floor, r.room_no`, w.params);
+  const { rows } = await query(`SELECT r.* FROM rooms r ${w.clause} ORDER BY r.block, r.floor, length(r.room_no), r.room_no`, w.params);
   let list = await withAvailability(rows, at.toISOString());
   if (q.available === 'true') list = list.filter((r) => r.status === 'available');
-  res.json({ rooms: list, at: at.toISOString() });
+  res.json({ rooms: list, blocks: BLOCKS, at: at.toISOString() });
 });
 
 router.get('/rooms/:id', async (req, res) => {
@@ -79,6 +83,7 @@ const roomSchema = z.object({
   room_no: z.string().trim().min(1, 'Enter a room number').max(20),
   name: z.string().trim().min(2, 'Enter a room name').max(80),
   type: z.enum(TYPES),
+  block: z.string().trim().min(2, 'Choose a block').max(80).default('Golden Jubilee Block'),
   floor: z.coerce.number().int().min(-2, 'Floor must be between -2 and 30').max(30, 'Floor must be between -2 and 30'),
   capacity: z.coerce.number().int().min(1, 'Capacity must be at least 1').max(5000),
   facilities: z.array(z.string().trim().min(1).max(30)).max(15).default([]),
@@ -88,8 +93,8 @@ const roomSchema = z.object({
 router.post('/rooms', allow(...MANAGE), async (req, res) => {
   const r = parse(roomSchema, req.body);
   const { rows } = await query(
-    'INSERT INTO rooms (room_no, name, type, floor, capacity, facilities, bookable) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *',
-    [r.room_no, r.name, r.type, r.floor, r.capacity, r.facilities, r.bookable]
+    'INSERT INTO rooms (room_no, name, type, block, floor, capacity, facilities, bookable) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *',
+    [r.room_no, r.name, r.type, r.block, r.floor, r.capacity, r.facilities, r.bookable]
   );
   audit(req.user.id, 'create_room', 'room', rows[0].id);
   res.status(201).json({ room: rows[0] });

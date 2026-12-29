@@ -16,6 +16,10 @@ const EventDetail = lazy(() => import('./pages/EventDetail.jsx'));
 import Complaints from './pages/Complaints.jsx';
 import ComplaintDetail from './pages/ComplaintDetail.jsx';
 import Notifications from './pages/Notifications.jsx';
+const Timetable = lazy(() => import('./pages/Timetable.jsx'));
+const Results = lazy(() => import('./pages/Results.jsx'));
+const Groups = lazy(() => import('./pages/Groups.jsx'));
+import Notices from './pages/Notices.jsx';
 import Profile from './pages/Profile.jsx';
 const Admin = lazy(() => import('./pages/Admin.jsx'));
 import { NAV } from './nav.js';
@@ -53,6 +57,11 @@ export default function App() {
         {g('/events', <Events />)}
         <Route path="/events/:id" element={<EventDetail />} />
         {g('/complaints', <Complaints />)}
+        {g('/timetable', <Timetable />)}
+        {g('/results', <Results />)}
+        {g('/groups', <Groups />)}
+        <Route path="/groups/:id" element={<Groups />} />
+        {g('/notices', <Notices />)}
         <Route path="/complaints/:id" element={<ComplaintDetail />} />
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/profile" element={<Profile />} />

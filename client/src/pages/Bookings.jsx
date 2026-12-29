@@ -40,7 +40,7 @@ function NewBooking({ onDone }) {
       <Field label="Hall or room" error={errors.room_id}>
         <Select value={f.room_id} onChange={(e) => setF({ ...f, room_id: e.target.value })}>
           <option value="">Choose a room</option>
-          {bookable.map((r) => <option key={r.id} value={r.id}>{r.name} ({r.room_no}) · {r.capacity} seats</option>)}
+          {bookable.map((r) => <option key={r.id} value={r.id}>{r.block ? `${r.block} — ` : ''}{r.name} ({r.room_no}) · {r.capacity} seats</option>)}
         </Select>
       </Field>
       <Field label="Purpose" error={errors.purpose}><Input value={f.purpose} maxLength={200} onChange={(e) => setF({ ...f, purpose: e.target.value })} placeholder="e.g. Guest lecture on cloud careers" /></Field>

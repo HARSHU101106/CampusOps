@@ -37,3 +37,7 @@
 
 .leaflet-container { font-family: inherit; }
 .ticket { background: radial-gradient(circle at 0 50%, #F8FAFC 10px, transparent 11px), radial-gradient(circle at 100% 50%, #F8FAFC 10px, transparent 11px), #fff; }
+
+/* html5-qrcode injects a <video>; make sure it always fills the viewfinder instead of collapsing to a black box */
+.qr-view video { width: 100% !important; height: auto !important; min-height: 240px; object-fit: cover; display: block; }
+.qr-view { position: relative; }

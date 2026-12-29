@@ -5,7 +5,7 @@ import { api, qs } from '../lib/api.js';
 import { useLoad, useTab } from '../lib/hooks.js';
 import { ROLE_LABEL } from '../lib/format.js';
 import MapPicker from '../components/MapPicker.jsx';
-import { Badge, DataTable, ErrorBanner, Field, Input, Modal, PageHeader, Select, Spinner, Submit, Tabs, useAction, useToast } from '../components/ui.jsx';
+import { Badge, DataTable, Empty, ErrorBanner, Field, Input, Modal, PageHeader, Select, Spinner, Submit, Tabs, useAction, useToast } from '../components/ui.jsx';
 
 const ROLES = Object.keys(ROLE_LABEL);
 
@@ -133,16 +133,49 @@ function Geofence() {
   );
 }
 
+function ActivityLog() {
+  const [f, setF] = useState({ user: '', action: '', from: '', to: '' });
+  const [page, setPage] = useState(0);
+  const size = 30;
+  const { data, error, loading, reload } = useLoad(() => api(`/audit${qs({ ...f, limit: size, offset: page * size })}`), [f.user, f.action, f.from, f.to, page]);
+  const sys = useLoad(() => api('/system/overview').catch(() => null), []);
+  const change = (k) => (e) => { setPage(0); setF({ ...f, [k]: e.target.value }); };
+  const total = data?.total ?? 0;
+  return (
+    <>
+      {sys.data && (
+        <div className="card mb-4"><h2 className="mb-2 font-semibold text-primary">Records held</h2>
+          <p className="mb-3 text-sm text-ink-soft">Nothing is deleted when people leave or items are closed. Records stay for reports and audits. Database size: {sys.data.database_size}{sys.data.oldest_latecomer_record ? ` · oldest late record: ${sys.data.oldest_latecomer_record}` : ''}.</p>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">{Object.entries(sys.data.counts).map(([k, v]) => <div key={k} className="flex justify-between border-b border-line py-1"><dt className="text-ink-soft">{k.replace(/_/g, ' ')}</dt><dd className="font-medium tabular-nums">{v}</dd></div>)}</dl></div>
+      )}
+      <div className="mb-3 grid gap-3 sm:grid-cols-4">
+        <Field label="Person"><Input value={f.user} onChange={change('user')} placeholder="Name" /></Field>
+        <Field label="Action"><Input value={f.action} onChange={change('action')} placeholder="e.g. publish, login" /></Field>
+        <Field label="From"><Input type="date" value={f.from} onChange={change('from')} /></Field>
+        <Field label="To"><Input type="date" value={f.to} onChange={change('to')} /></Field>
+      </div>
+      <ErrorBanner error={error} onRetry={reload} />
+      {loading && !data ? <Spinner /> : <DataTable rows={data?.entries} empty={<div className="card"><Empty title="No activity found" /></div>} columns={[
+        { key: 'created_at', label: 'When', render: (e) => new Date(e.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) },
+        { key: 'user_name', label: 'Who', render: (e) => <>{e.user_name || 'System'}<div className="text-xs text-ink-soft">{ROLE_LABEL[e.user_role] || ''}</div></> },
+        { key: 'action', label: 'Action', render: (e) => e.action.replace(/_/g, ' ') }, { key: 'entity', label: 'Item', render: (e) => (e.entity ? `${e.entity} ${e.entity_id ?? ''}` : '–') },
+      ]} />}
+      {total > size && <div className="mt-3 flex items-center justify-between text-sm"><button className="btn-secondary btn-sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page + 1} of {Math.ceil(total / size)} ({total} entries)</span><button className="btn-secondary btn-sm" disabled={(page + 1) * size >= total} onClick={() => setPage(page + 1)}>Next</button></div>}
+    </>
+  );
+}
+
 export default function Admin() {
-  const [tab, setTab] = useTab(['users', 'departments', 'geofence'], 'users');
+  const [tab, setTab] = useTab(['users', 'departments', 'geofence', 'activity'], 'users');
   const depts = useLoad(() => api('/departments'), []);
   return (
     <>
       <PageHeader title="Administration" subtitle="Manage accounts, departments and the campus boundary." />
-      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'users', label: 'Users' }, { key: 'departments', label: 'Departments' }, { key: 'geofence', label: 'Campus boundary' }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'users', label: 'Users' }, { key: 'departments', label: 'Departments' }, { key: 'geofence', label: 'Campus boundary' }, { key: 'activity', label: 'Activity log' }]} />
       {tab === 'users' && <Users depts={depts.data?.departments} />}
       {tab === 'departments' && <Departments depts={depts.data?.departments} reload={depts.reload} />}
       {tab === 'geofence' && <Geofence />}
+      {tab === 'activity' && <ActivityLog />}
     </>
   );
 }

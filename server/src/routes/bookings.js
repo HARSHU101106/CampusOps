@@ -13,7 +13,7 @@ const REQUESTERS = ['faculty', 'hod', 'event_coordinator', 'campus_admin'];
 const APPROVERS = ['campus_admin', 'hod'];
 const VIEWERS = ['super_admin', 'campus_admin', 'hod', 'faculty', 'event_coordinator', 'security'];
 
-const SELECT = `SELECT b.id, b.room_id, r.room_no, r.name AS room_name, r.capacity, b.requester_id, u.name AS requester_name,
+const SELECT = `SELECT b.id, b.room_id, r.room_no, r.name AS room_name, r.block AS room_block, r.capacity, b.requester_id, u.name AS requester_name,
                        u.department_id, d.name AS department_name, b.purpose, b.start_at, b.end_at, b.status,
                        b.approver_id, a.name AS approver_name, b.decision_note, b.decided_at, b.event_id, b.created_at
                   FROM bookings b JOIN rooms r ON r.id = b.room_id JOIN users u ON u.id = b.requester_id

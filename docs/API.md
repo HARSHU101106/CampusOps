@@ -118,10 +118,65 @@ Generated from the route files by `node scripts/gen-api-doc.mjs`. Base URL: `/ap
 | GET | `/api/complaints` | Any signed-in user |  |
 | GET | `/api/complaints/report` | campus admin, super admin, hod |  |
 | GET | `/api/complaints/:id` | Any signed-in user |  |
-| POST | `/api/complaints` | faculty, hod, campus admin, security, event coordinator, maintenance | multipart/form-data: text fields + optional "photo" file |
+| POST | `/api/complaints` | student, faculty, hod, campus admin, security, event coordinator, maintenance | multipart/form-data: text fields + optional "photo" file |
 | PATCH | `/api/complaints/:id/assign` | campus admin, super admin |  |
 | PATCH | `/api/complaints/:id/status` | Any signed-in user |  |
 | GET | `/api/maintenance-staff` | campus admin, super admin |  |
+
+## Timetable
+
+| Method | Endpoint | Roles | Notes |
+|---|---|---|---|
+| GET | `/api/timetable` | student, faculty, hod, campus admin, super admin, event coordinator |  |
+| POST | `/api/timetable` | hod, campus admin, super admin |  |
+| PATCH | `/api/timetable/:id` | hod, campus admin, super admin |  |
+| DELETE | `/api/timetable/:id` | hod, campus admin, super admin |  |
+
+## Groups and messages
+
+| Method | Endpoint | Roles | Notes |
+|---|---|---|---|
+| GET | `/api/directory` | Any signed-in user | People picker for groups |
+| GET | `/api/groups` | Any signed-in user |  |
+| POST | `/api/groups` | Any signed-in user |  |
+| GET | `/api/groups/:id` | Any signed-in user |  |
+| PATCH | `/api/groups/:id` | Any signed-in user |  |
+| DELETE | `/api/groups/:id` | Any signed-in user |  |
+| POST | `/api/groups/:id/members` | Any signed-in user |  |
+| DELETE | `/api/groups/:id/members/:userId` | Any signed-in user |  |
+| PATCH | `/api/groups/:id/members/:userId` | Any signed-in user |  |
+| GET | `/api/groups/:id/messages` | Any signed-in user |  |
+| POST | `/api/groups/:id/messages` | Any signed-in user |  |
+| DELETE | `/api/groups/:id/messages/:mid` | Any signed-in user |  |
+
+## Results and scores
+
+| Method | Endpoint | Roles | Notes |
+|---|---|---|---|
+| GET | `/api/assessments` | faculty, hod, campus admin, super admin |  |
+| POST | `/api/assessments` | faculty, hod |  |
+| GET | `/api/assessments/:id` | faculty, hod, campus admin, super admin |  |
+| PUT | `/api/assessments/:id/scores` | faculty, hod |  |
+| POST | `/api/assessments/:id/publish` | faculty, hod |  |
+| POST | `/api/assessments/:id/unpublish` | faculty, hod |  |
+| DELETE | `/api/assessments/:id` | faculty, hod |  |
+| GET | `/api/assessments/:id/export.csv` | faculty, hod, campus admin, super admin |  |
+| GET | `/api/my-results` | student | Student view: only PUBLISHED results, only their own |
+
+## Notice board
+
+| Method | Endpoint | Roles | Notes |
+|---|---|---|---|
+| GET | `/api/announcements` | Any signed-in user |  |
+| POST | `/api/announcements` | campus admin, super admin, hod |  |
+| DELETE | `/api/announcements/:id` | campus admin, super admin, hod |  |
+
+## Activity log and system overview
+
+| Method | Endpoint | Roles | Notes |
+|---|---|---|---|
+| GET | `/api/audit` | super admin, campus admin | Who did what, kept permanently. Read-only: there is no endpoint that edits or removes audit rows. |
+| GET | `/api/system/overview` | super admin | A quick health report of the data held, for the administrator |
 
 ## Notifications and files
 
@@ -146,7 +201,7 @@ Cookie: campusops_token=...
 
 { "type": "personal", "reason": "Doctor appointment",
   "out_at": "2026-12-03T09:30:00.000Z", "expected_return_at": "2026-12-03T13:00:00.000Z",
-  "lat": 13.0827, "lng": 80.2707 }
+  "lat": 12.9559, "lng": 80.1452 }
 ```
 
 `201 { "id": 12 }`, or `403 { "error": "You appear to be 842 m from the campus fence..." }` when the student is outside the boundary.

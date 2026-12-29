@@ -225,3 +225,143 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   meta JSONB,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- =====================================================================
+-- Version 2 additions (all idempotent, safe to run on a live database)
+-- =====================================================================
+
+-- Weekly class timetable: per department and year
+CREATE TABLE IF NOT EXISTS timetable_slots (
+  id SERIAL PRIMARY KEY,
+  department_id INT NOT NULL REFERENCES departments(id),
+  year INT NOT NULL CHECK (year BETWEEN 1 AND 6),
+  weekday INT NOT NULL CHECK (weekday BETWEEN 1 AND 6),   -- 1 = Monday ... 6 = Saturday
+  start_time TIME NOT NULL,
+  end_time TIME NOT NULL,
+  subject TEXT NOT NULL,
+  faculty_id INT REFERENCES users(id),
+  room_id INT REFERENCES rooms(id),
+  created_by INT REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (end_time > start_time)
+);
+CREATE INDEX IF NOT EXISTS idx_tt_class ON timetable_slots(department_id, year, weekday);
+CREATE INDEX IF NOT EXISTS idx_tt_faculty ON timetable_slots(faculty_id, weekday);
+CREATE INDEX IF NOT EXISTS idx_tt_room ON timetable_slots(room_id, weekday);
+
+-- Groups among students and staff, with a message board
+CREATE TABLE IF NOT EXISTS campus_groups (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT,
+  kind TEXT NOT NULL DEFAULT 'custom' CHECK (kind IN ('class','club','project','staff','custom')),
+  created_by INT NOT NULL REFERENCES users(id),
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS group_members (
+  group_id INT NOT NULL REFERENCES campus_groups(id) ON DELETE CASCADE,
+  user_id INT NOT NULL REFERENCES users(id),
+  role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin','member')),
+  joined_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (group_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_gm_user ON group_members(user_id);
+CREATE TABLE IF NOT EXISTS group_messages (
+  id SERIAL PRIMARY KEY,
+  group_id INT NOT NULL REFERENCES campus_groups(id) ON DELETE CASCADE,
+  user_id INT NOT NULL REFERENCES users(id),
+  body TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ,          -- messages are hidden, never erased, so moderation history survives
+  deleted_by INT REFERENCES users(id)
+);
+CREATE INDEX IF NOT EXISTS idx_msg_group ON group_messages(group_id, id);
+
+-- Results and scores
+CREATE TABLE IF NOT EXISTS assessments (
+  id SERIAL PRIMARY KEY,
+  title TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  department_id INT NOT NULL REFERENCES departments(id),
+  year INT NOT NULL CHECK (year BETWEEN 1 AND 6),
+  semester INT CHECK (semester BETWEEN 1 AND 12),
+  max_marks NUMERIC(6,2) NOT NULL CHECK (max_marks > 0),
+  pass_marks NUMERIC(6,2) NOT NULL DEFAULT 0 CHECK (pass_marks >= 0),
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','published')),
+  created_by INT NOT NULL REFERENCES users(id),
+  published_at TIMESTAMPTZ,
+  published_by INT REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (pass_marks <= max_marks)
+);
+CREATE INDEX IF NOT EXISTS idx_assess_class ON assessments(department_id, year, status);
+CREATE TABLE IF NOT EXISTS assessment_scores (
+  assessment_id INT NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
+  student_id INT NOT NULL REFERENCES users(id),
+  marks NUMERIC(6,2) CHECK (marks >= 0),
+  absent BOOLEAN NOT NULL DEFAULT FALSE,
+  remarks TEXT,
+  updated_by INT REFERENCES users(id),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (assessment_id, student_id),
+  CHECK (NOT absent OR marks IS NULL)
+);
+CREATE INDEX IF NOT EXISTS idx_scores_student ON assessment_scores(student_id);
+
+-- Notice board
+CREATE TABLE IF NOT EXISTS announcements (
+  id SERIAL PRIMARY KEY,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  audience TEXT NOT NULL DEFAULT 'all' CHECK (audience IN ('all','students','staff','department')),
+  department_id INT REFERENCES departments(id),
+  pinned BOOLEAN NOT NULL DEFAULT FALSE,
+  created_by INT NOT NULL REFERENCES users(id),
+  expires_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_ann_created ON announcements(created_at DESC);
+
+-- Faster history searches
+CREATE INDEX IF NOT EXISTS idx_gp_exit ON gate_passes(exit_at DESC) WHERE exit_at IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_late_date ON latecomers(late_date DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);
+
+-- =====================================================================
+-- Version 3 additions: SDNB Vaishnav College for Women (Autonomous)
+-- Blocks, Shifts (Aided / Shift I / Shift II), Hosteller & Campus Zones
+-- All statements are idempotent and safe to run on a live database.
+-- =====================================================================
+
+ALTER TABLE departments ADD COLUMN IF NOT EXISTS shift TEXT NOT NULL DEFAULT 'all';
+ALTER TABLE departments DROP CONSTRAINT IF EXISTS departments_shift_check;
+ALTER TABLE departments ADD CONSTRAINT departments_shift_check CHECK (shift IN ('aided','shift_1','shift_2','all'));
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS shift TEXT NOT NULL DEFAULT 'shift_1';
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_shift_check;
+ALTER TABLE users ADD CONSTRAINT users_shift_check CHECK (shift IN ('aided','shift_1','shift_2','all'));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_hosteller BOOLEAN NOT NULL DEFAULT FALSE;
+
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS block TEXT NOT NULL DEFAULT 'Golden Jubilee Block';
+ALTER TABLE rooms DROP CONSTRAINT IF EXISTS rooms_type_check;
+ALTER TABLE rooms ADD CONSTRAINT rooms_type_check CHECK (type IN ('classroom','lab','seminar_hall','auditorium','library','sports','hostel'));
+CREATE INDEX IF NOT EXISTS idx_rooms_block ON rooms(block, floor, room_no);
+
+ALTER TABLE latecomers ADD COLUMN IF NOT EXISTS shift TEXT;
+ALTER TABLE latecomers DROP CONSTRAINT IF EXISTS latecomers_shift_check;
+ALTER TABLE latecomers ADD CONSTRAINT latecomers_shift_check CHECK (shift IS NULL OR shift IN ('aided','shift_1','shift_2'));
+ALTER TABLE latecomers ADD COLUMN IF NOT EXISTS gate_name TEXT NOT NULL DEFAULT 'Main Gate';
+
+ALTER TABLE gate_passes ADD COLUMN IF NOT EXISTS shift TEXT;
+ALTER TABLE gate_passes ADD COLUMN IF NOT EXISTS is_hosteller BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE gate_passes ADD COLUMN IF NOT EXISTS gate_name TEXT NOT NULL DEFAULT 'Main Gate';
+
+ALTER TABLE complaints ADD COLUMN IF NOT EXISTS block TEXT;
+ALTER TABLE complaints DROP CONSTRAINT IF EXISTS complaints_category_check;
+ALTER TABLE complaints ADD CONSTRAINT complaints_category_check CHECK (category IN ('electrical','plumbing','housekeeping','it','civil','hostel','library','sports','other'));
+
+ALTER TABLE timetable_slots ADD COLUMN IF NOT EXISTS shift TEXT NOT NULL DEFAULT 'shift_1';
+ALTER TABLE timetable_slots DROP CONSTRAINT IF EXISTS timetable_slots_shift_check;
+ALTER TABLE timetable_slots ADD CONSTRAINT timetable_slots_shift_check CHECK (shift IN ('aided','shift_1','shift_2'));
+CREATE INDEX IF NOT EXISTS idx_tt_shift ON timetable_slots(department_id, shift, year, weekday);

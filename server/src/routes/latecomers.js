@@ -15,7 +15,7 @@ const RECORD = ['security', 'campus_admin'];
 
 const SELECT = `SELECT l.id, l.student_id, s.name AS student_name, s.roll_no, s.year, l.department_id, d.name AS department_name,
                        to_char(l.late_date,'YYYY-MM-DD') AS late_date, to_char(l.late_time,'HH24:MI') AS late_time, l.reason,
-                       l.id_card_status, l.collected_at, l.returned_at, r.name AS recorded_by_name
+                       COALESCE(l.shift, s.shift) AS shift, l.gate_name, s.is_hosteller, l.id_card_status, l.collected_at, l.returned_at, r.name AS recorded_by_name
                   FROM latecomers l JOIN users s ON s.id = l.student_id
                   LEFT JOIN departments d ON d.id = l.department_id JOIN users r ON r.id = l.recorded_by`;
 
@@ -30,6 +30,7 @@ function scoped(req) {
   if (q.department_id && !['hod', 'faculty', 'student'].includes(role)) w.add('l.department_id = ?', Number(q.department_id));
   if (q.student_id && role !== 'student') w.add('l.student_id = ?', Number(q.student_id));
   if (['not_collected', 'collected', 'returned'].includes(q.id_card)) w.add('l.id_card_status = ?', q.id_card);
+  if (['aided', 'shift_1', 'shift_2'].includes(q.shift)) w.add('COALESCE(l.shift, s.shift) = ?', q.shift);
   if (q.q && role !== 'student') w.add('(s.name ILIKE ? OR s.roll_no ILIKE ?)', `%${q.q}%`, `%${q.q}%`);
   return w;
 }
@@ -46,17 +47,19 @@ const recordSchema = z.object({
   late_time: z.string().regex(/^\d{2}:\d{2}$/, 'Enter a valid time'),
   reason: z.string().trim().max(300).optional().nullable(),
   id_card_collected: z.boolean().optional(),
+  shift: z.enum(['aided', 'shift_1', 'shift_2']).optional(),
+  gate_name: z.string().trim().max(40).default('Main Gate'),
 });
 
 router.post('/latecomers', allow(...RECORD), async (req, res) => {
   const d = parse(recordSchema, req.body);
-  const { rows: s } = await query("SELECT id, name, department_id FROM users WHERE id = $1 AND role = 'student' AND active", [d.student_id]);
+  const { rows: s } = await query("SELECT id, name, department_id, shift FROM users WHERE id = $1 AND role = 'student' AND active", [d.student_id]);
   if (!s[0]) throw new HttpError(404, 'Student not found.', { student_id: 'Choose a student' });
   const status = d.id_card_collected ? 'collected' : 'not_collected';
   const { rows } = await query(
-    `INSERT INTO latecomers (student_id, recorded_by, department_id, late_date, late_time, reason, id_card_status, collected_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7, CASE WHEN $7 = 'collected' THEN now() END) RETURNING id`,
-    [d.student_id, req.user.id, s[0].department_id, d.late_date, d.late_time, d.reason || null, status]
+    `INSERT INTO latecomers (student_id, recorded_by, department_id, late_date, late_time, reason, id_card_status, collected_at, shift, gate_name)
+     VALUES ($1,$2,$3,$4,$5,$6,$7, CASE WHEN $7 = 'collected' THEN now() END, $8, $9) RETURNING id`,
+    [d.student_id, req.user.id, s[0].department_id, d.late_date, d.late_time, d.reason || null, status, d.shift || (['aided','shift_1','shift_2'].includes(s[0].shift) ? s[0].shift : 'shift_1'), d.gate_name || 'Main Gate']
   );
   const { rows: c } = await query(
     `SELECT count(*) AS n FROM latecomers WHERE student_id = $1 AND late_date > (current_date - $2::int)`,
@@ -119,7 +122,7 @@ router.get('/latecomers/report.csv', allow(...STAFF_VIEW), async (req, res) => {
   const { rows } = await query(`${SELECT} ${w.clause} ORDER BY l.late_date DESC, l.late_time DESC LIMIT 5000`, w.params);
   sendCsv(res, 'latecomers-report.csv', [
     { key: 'late_date', label: 'Date' }, { key: 'late_time', label: 'Time' }, { key: 'student_name', label: 'Student' },
-    { key: 'roll_no', label: 'Roll no' }, { key: 'department_name', label: 'Department' }, { key: 'reason', label: 'Reason' },
+    { key: 'roll_no', label: 'Roll no' }, { key: 'department_name', label: 'Department' }, { key: 'shift', label: 'Shift' }, { key: 'gate_name', label: 'Gate' }, { key: 'reason', label: 'Reason' },
     { key: 'id_card_status', label: 'ID card' }, { key: 'recorded_by_name', label: 'Recorded by' },
   ], rows);
 });

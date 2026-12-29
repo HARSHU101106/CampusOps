@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { query } from '../db.js';
 import { config } from '../config.js';
+import { visibleAnnouncements } from './announcements.js';
 
 const router = Router();
 const one = async (sql, params = []) => (await query(sql, params)).rows[0];
@@ -115,7 +116,14 @@ const builders = {
 
 router.get('/dashboard', async (req, res) => {
   const build = builders[req.user.role];
-  res.json({ role: req.user.role, data: build ? await build(req.user) : {} });
+  const data = build ? await build(req.user) : {};
+  data.announcements = await visibleAnnouncements(req.user, 3);
+  if (req.user.role === 'student') {
+    data.latest_results = await many(
+      `SELECT a.id, a.subject, a.title, x.marks::float AS marks, x.absent, a.max_marks::float AS max_marks, a.published_at
+         FROM assessment_scores x JOIN assessments a ON a.id = x.assessment_id WHERE x.student_id = $1 AND a.status = 'published' ORDER BY a.published_at DESC LIMIT 3`, [req.user.id]);
+  }
+  res.json({ role: req.user.role, data });
 });
 
 export default router;

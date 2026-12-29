@@ -3,7 +3,7 @@ import { Download, Plus, Search } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { api, qs } from '../lib/api.js';
 import { useLoad, useTab } from '../lib/hooks.js';
-import { fmtDate, nowTimeStr, todayStr } from '../lib/format.js';
+import { fmtDate, nowTimeStr, todayStr, SHIFT_SHORT } from '../lib/format.js';
 import { Badge, DataTable, Empty, ErrorBanner, Field, Input, Modal, PageHeader, Select, Spinner, Submit, Tabs, Textarea, useAction, useToast } from '../components/ui.jsx';
 
 const RECORDERS = ['security', 'campus_admin'];
@@ -18,7 +18,7 @@ function StudentPicker({ value, onPick, error }) {
   }, [q, value]);
   if (value) return (
     <div className="flex items-center justify-between rounded border border-line bg-primary-soft px-3 py-2 text-sm">
-      <span><b>{value.name}</b> <span className="font-mono text-xs text-ink-soft">{value.roll_no}</span> · {value.department_name}</span>
+      <span><b>{value.name}</b> <span className="font-mono text-xs text-ink-soft">{value.roll_no}</span> · {value.department_name}{value.shift ? ` · ${SHIFT_SHORT[value.shift] || value.shift}` : ''}</span>
       <button type="button" className="font-medium text-secondary" onClick={() => onPick(null)}>Change</button>
     </div>
   );
@@ -40,7 +40,7 @@ function RecordModal({ onClose, onDone }) {
   const toast = useToast();
   const { busy, run } = useAction();
   const [student, setStudent] = useState(null);
-  const [f, setF] = useState({ late_date: todayStr(), late_time: nowTimeStr(), reason: '', id_card_collected: true });
+  const [f, setF] = useState({ late_date: todayStr(), late_time: nowTimeStr(), gate_name: 'Main Gate', reason: '', id_card_collected: true });
   const [errors, setErrors] = useState({});
   const submit = async (e) => {
     e.preventDefault();
@@ -61,6 +61,7 @@ function RecordModal({ onClose, onDone }) {
           <Field label="Date" error={errors.late_date}><Input type="date" max={todayStr()} value={f.late_date} onChange={(e) => setF({ ...f, late_date: e.target.value })} /></Field>
           <Field label="Time" error={errors.late_time}><Input type="time" value={f.late_time} onChange={(e) => setF({ ...f, late_time: e.target.value })} /></Field>
         </div>
+        <Field label="Gate"><Select value={f.gate_name} onChange={(e) => setF({ ...f, gate_name: e.target.value })}><option value="Main Gate">Main Gate (GST Road)</option><option value="Hostel Gate">Hostel Gate</option><option value="Rear Gate">Rear Gate</option></Select></Field>
         <Field label="Reason (optional)"><Textarea value={f.reason} maxLength={300} onChange={(e) => setF({ ...f, reason: e.target.value })} /></Field>
         <label className="flex min-h-[44px] items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5" checked={f.id_card_collected} onChange={(e) => setF({ ...f, id_card_collected: e.target.checked })} /> ID card collected from the student</label>
         <div className="flex justify-end gap-2"><button type="button" className="btn-secondary" onClick={onClose}>Cancel</button><Submit busy={busy}>Save record</Submit></div>

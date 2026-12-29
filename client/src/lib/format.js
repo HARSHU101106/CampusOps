@@ -16,3 +16,30 @@ export const ROLE_LABEL = {
   super_admin: 'Super Admin', campus_admin: 'Campus Administrator', hod: 'Head of Department', faculty: 'Faculty / Staff',
   student: 'Student', security: 'Security', maintenance: 'Maintenance Staff', event_coordinator: 'Event Coordinator',
 };
+
+export const CAMPUS_BLOCKS = [
+  'IT Block',
+  'Aided Block',
+  'Evening Block',
+  'Autonomous Block',
+  'Garden Block',
+  'Golden Jubilee Block',
+  'Media Block',
+  'Main Auditorium',
+  'Indoor Stadium',
+  'Girls Hostel',
+];
+
+export const SHIFT_LABEL = {
+  aided: 'Aided (8:20 AM – 12:50 PM)',
+  shift_1: 'Shift I (8:20 AM – 12:50 PM)',
+  shift_2: 'Shift II (1:00 PM – 5:30 PM)',
+  all: 'All Shifts',
+};
+
+export const SHIFT_SHORT = {
+  aided: 'Aided',
+  shift_1: 'Shift I',
+  shift_2: 'Shift II',
+  all: 'All Shifts',
+};

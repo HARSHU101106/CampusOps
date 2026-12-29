@@ -10,7 +10,7 @@ export const ROLES = ['super_admin', 'campus_admin', 'hod', 'faculty', 'student'
 const router = Router();
 
 const COLS = `u.id, u.name, u.email, u.role, u.department_id, d.name AS department_name, u.roll_no, u.year,
-              u.mentor_id, m.name AS mentor_name, u.phone, u.active, u.created_at`;
+              u.mentor_id, m.name AS mentor_name, u.phone, u.shift, u.is_hosteller, u.active, u.created_at`;
 const FROM = `FROM users u LEFT JOIN departments d ON d.id = u.department_id LEFT JOIN users m ON m.id = u.mentor_id`;
 
 router.get('/departments', async (_req, res) => {
@@ -24,10 +24,11 @@ router.post('/departments', allow('super_admin'), async (req, res) => {
       name: z.string().trim().min(2, 'Enter a department name'),
       code: z.string().trim().min(2, 'Enter a short code').max(10).toUpperCase(),
       kind: z.enum(['academic', 'service']),
+      shift: z.enum(['aided', 'shift_1', 'shift_2', 'all']).default('all'),
     }),
     req.body
   );
-  const { rows } = await query('INSERT INTO departments (name, code, kind) VALUES ($1,$2,$3) RETURNING *', [d.name, d.code, d.kind]);
+  const { rows } = await query('INSERT INTO departments (name, code, kind, shift) VALUES ($1,$2,$3,$4) RETURNING *', [d.name, d.code, d.kind, d.shift]);
   res.status(201).json({ department: rows[0] });
 });
 
@@ -52,7 +53,7 @@ router.get('/users/students', allow('super_admin', 'campus_admin', 'hod', 'facul
   const q = String(req.query.q || '').trim();
   if (q.length < 2) return res.json({ students: [] });
   const { rows } = await query(
-    `SELECT u.id, u.name, u.roll_no, u.year, u.department_id, d.name AS department_name
+    `SELECT u.id, u.name, u.roll_no, u.year, u.shift, u.is_hosteller, u.department_id, d.name AS department_name
        FROM users u LEFT JOIN departments d ON d.id = u.department_id
       WHERE u.role = 'student' AND u.active AND (u.name ILIKE $1 OR u.roll_no ILIKE $1)
       ORDER BY u.name LIMIT 15`,
@@ -71,6 +72,8 @@ const userSchema = z.object({
   year: z.coerce.number().int().min(1).max(6).nullable().optional(),
   mentor_id: z.coerce.number().int().positive().nullable().optional(),
   phone: z.string().trim().max(20).nullable().optional(),
+  shift: z.enum(['aided', 'shift_1', 'shift_2', 'all']).default('shift_1'),
+  is_hosteller: z.boolean().default(false),
 });
 
 function checkRoleRules(u) {
@@ -88,9 +91,9 @@ router.post('/users', allow('super_admin'), async (req, res) => {
   checkRoleRules(u);
   const hash = await bcrypt.hash(u.password, 10);
   const { rows } = await query(
-    `INSERT INTO users (name, email, password_hash, role, department_id, roll_no, year, mentor_id, phone)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-    [u.name, u.email, hash, u.role, u.department_id ?? null, u.roll_no ?? null, u.year ?? null, u.mentor_id ?? null, u.phone ?? null]
+    `INSERT INTO users (name, email, password_hash, role, department_id, roll_no, year, mentor_id, phone, shift, is_hosteller)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+    [u.name, u.email, hash, u.role, u.department_id ?? null, u.roll_no ?? null, u.year ?? null, u.mentor_id ?? null, u.phone ?? null, u.shift || 'shift_1', Boolean(u.is_hosteller)]
   );
   audit(req.user.id, 'create_user', 'user', rows[0].id, { role: u.role });
   res.status(201).json({ id: rows[0].id });

@@ -11,13 +11,13 @@ import { sendCsv } from '../lib/csv.js';
 const router = Router();
 const RAISERS = ['student', 'faculty', 'hod', 'campus_admin', 'security', 'event_coordinator', 'maintenance'];
 const ADMINS = ['campus_admin', 'super_admin'];
-const CATEGORIES = ['electrical', 'plumbing', 'housekeeping', 'it', 'civil', 'other'];
+const CATEGORIES = ['electrical', 'plumbing', 'housekeeping', 'it', 'civil', 'hostel', 'library', 'sports', 'other'];
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
 const STATUSES = ['open', 'assigned', 'in_progress', 'resolved', 'closed'];
 // Each complaint category is routed to the service department with this code.
-const CATEGORY_DEPT = { electrical: 'ELEC', plumbing: 'PLMB', housekeeping: 'HKP', it: 'ITS', civil: 'CIV' };
+const CATEGORY_DEPT = { electrical: 'ELEC', plumbing: 'PLMB', housekeeping: 'HKP', it: 'ITS', civil: 'CIV', hostel: 'HOSTEL', library: 'LIB', sports: 'SPORTS' };
 
-const SELECT = `SELECT c.id, c.title, c.description, c.category, c.priority, c.location, c.status, c.photo_file, c.resolution_note,
+const SELECT = `SELECT c.id, c.title, c.description, c.category, c.priority, c.block, c.location, c.status, c.photo_file, c.resolution_note,
                        c.resolved_at, c.created_at, c.raised_by, u.name AS raised_by_name, u.role AS raised_by_role,
                        u.department_id AS raiser_department_id, c.department_id, d.name AS department_name,
                        c.assigned_to, a.name AS assigned_to_name
@@ -47,6 +47,7 @@ router.get('/complaints', async (req, res) => {
   if (q.open === 'true') w.add("c.status IN ('open','assigned','in_progress')");
   if (PRIORITIES.includes(q.priority)) w.add('c.priority = ?', q.priority);
   if (CATEGORIES.includes(q.category)) w.add('c.category = ?', q.category);
+  if (q.block) w.add('c.block = ?', String(q.block));
   if (q.department_id) w.add('c.department_id = ?', Number(q.department_id));
   if (q.mine === 'true') w.add('c.raised_by = ?', req.user.id);
   if (q.assigned_to_me === 'true') w.add('c.assigned_to = ?', req.user.id);
@@ -66,7 +67,7 @@ router.get('/complaints/report', allow('campus_admin', 'super_admin', 'hod'), as
     const { rows } = await query(`${SELECT} ${w.clause} ORDER BY c.created_at DESC LIMIT 5000`, w.params);
     return sendCsv(res, 'complaints-report.csv', [
       { key: 'id', label: 'ID' }, { key: 'created_at', label: 'Raised at' }, { key: 'title', label: 'Title' }, { key: 'category', label: 'Category' },
-      { key: 'priority', label: 'Priority' }, { key: 'status', label: 'Status' }, { key: 'location', label: 'Location' },
+      { key: 'priority', label: 'Priority' }, { key: 'status', label: 'Status' }, { key: 'block', label: 'Block' }, { key: 'location', label: 'Location' },
       { key: 'raised_by_name', label: 'Raised by' }, { key: 'department_name', label: 'Assigned dept' }, { key: 'assigned_to_name', label: 'Assigned to' },
       { key: 'resolved_at', label: 'Resolved at' }, { key: 'resolution_note', label: 'Resolution' },
     ], rows);
@@ -97,6 +98,7 @@ const createSchema = z.object({
   description: z.string().trim().min(10, 'Describe the problem (at least 10 characters)').max(1500),
   category: z.enum(CATEGORIES, { error: 'Choose a category' }),
   priority: z.enum(PRIORITIES, { error: 'Choose a priority' }),
+  block: z.string().trim().max(80).optional(),
   location: z.string().trim().max(120).optional(),
 });
 
@@ -110,9 +112,9 @@ router.post('/complaints', allow(...RAISERS), (req, res, next) => uploadPhoto(re
     deptId = rows[0]?.id ?? null;
   }
   const { rows } = await query(
-    `INSERT INTO complaints (raised_by, title, description, category, priority, location, department_id, photo_file)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-    [req.user.id, d.title, d.description, d.category, d.priority, d.location || null, deptId, photo]
+    `INSERT INTO complaints (raised_by, title, description, category, priority, block, location, department_id, photo_file)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+    [req.user.id, d.title, d.description, d.category, d.priority, d.block || null, d.location || null, deptId, photo]
   );
   await query('INSERT INTO complaint_updates (complaint_id, user_id, status, note) VALUES ($1,$2,$3,$4)', [rows[0].id, req.user.id, 'open', 'Complaint raised']);
   const { rows: staff } = await query(

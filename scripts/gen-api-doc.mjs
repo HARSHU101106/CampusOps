@@ -6,8 +6,8 @@ import path from 'node:path';
 const dir = path.resolve('server/src/routes');
 const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).sort();
 const title = { auth: 'Authentication', users: 'Users and departments', settings: 'Settings and geo-fence', notifications: 'Notifications and files', dashboard: 'Dashboards',
-  latecomers: 'Module 1: Latecomers', rooms: 'Module 2: Classrooms', bookings: 'Module 3: Hall booking', gatepasses: 'Module 4: Gate pass', events: 'Module 5: Events', complaints: 'Module 6: Complaints' };
-const order = ['auth', 'users', 'settings', 'dashboard', 'latecomers', 'rooms', 'bookings', 'gatepasses', 'events', 'complaints', 'notifications'];
+  latecomers: 'Module 1: Latecomers', rooms: 'Module 2: Classrooms', bookings: 'Module 3: Hall booking', gatepasses: 'Module 4: Gate pass', events: 'Module 5: Events', complaints: 'Module 6: Complaints', timetable: 'Timetable', groups: 'Groups and messages', results: 'Results and scores', announcements: 'Notice board', admin: 'Activity log and system overview' };
+const order = ['auth', 'users', 'settings', 'dashboard', 'latecomers', 'rooms', 'bookings', 'gatepasses', 'events', 'complaints', 'timetable', 'groups', 'results', 'announcements', 'admin', 'notifications'];
 
 let md = `# CampusOps API reference
 
@@ -59,7 +59,7 @@ Cookie: campusops_token=...
 
 { "type": "personal", "reason": "Doctor appointment",
   "out_at": "2026-12-03T09:30:00.000Z", "expected_return_at": "2026-12-03T13:00:00.000Z",
-  "lat": 13.0827, "lng": 80.2707 }
+  "lat": 12.9559, "lng": 80.1452 }
 \`\`\`
 
 \`201 { "id": 12 }\`, or \`403 { "error": "You appear to be 842 m from the campus fence..." }\` when the student is outside the boundary.

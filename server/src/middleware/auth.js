@@ -25,7 +25,7 @@ export async function auth(req, _res, next) {
     throw new HttpError(401, 'Your session has expired. Please sign in again.');
   }
   const { rows } = await query(
-    `SELECT u.id, u.name, u.email, u.role, u.department_id, u.roll_no, u.year, u.mentor_id, u.phone,
+    `SELECT u.id, u.name, u.email, u.role, u.department_id, u.roll_no, u.year, u.shift, u.mentor_id, u.phone,
             d.name AS department_name
        FROM users u LEFT JOIN departments d ON d.id = u.department_id
       WHERE u.id = $1 AND u.active`,

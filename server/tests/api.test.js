@@ -56,7 +56,10 @@ test('authentication', async () => {
   assert.equal(none.status, 401);
   const me = await call(U.harini, 'GET', '/auth/me');
   assert.equal(me.json.user.role, 'student');
+  assert.equal(me.json.user.shift, 'shift_1');
   assert.equal(me.json.user.password_hash, undefined);
+  const shiftTwoMe = await call(U.gayathri, 'GET', '/auth/me');
+  assert.equal(shiftTwoMe.json.user.shift, 'shift_2');
   const hariniId = (await pool.query('SELECT id FROM users WHERE email = $1', ['student@sdnbvc.edu.in'])).rows[0].id;
   await pool.query('UPDATE users SET email = $1 WHERE id = $2', ['student@campus.test', hariniId]);
   try {
@@ -458,6 +461,8 @@ test('database upgrades safely: running migrations again keeps all data', async 
 test('timetable: students see their class, HODs manage their department, clashes are refused', async () => {
   const mine = (await call(U.harini, 'GET', '/timetable')).json.slots;
   assert.ok(mine.length >= 20 && mine.every((s) => s.department_name === 'Computer Science' && s.year === 3), 'student sees only own department and year');
+  const shiftTwo = (await call(U.gayathri, 'GET', '/timetable')).json.slots;
+  assert.ok(shiftTwo.length > 0 && shiftTwo.every((s) => s.department_name === 'Business Administration (B.B.A.)' && s.year === 2 && s.shift === 'shift_2'), 'Shift II student sees the matching timetable');
   assert.equal((await call(U.esha, 'GET', '/timetable')).json.slots.every((s) => s.department_name === 'Commerce'), true);
   assert.ok((await call(U.facCs, 'GET', '/timetable?mine=true')).json.slots.every((s) => s.faculty_name === 'Prof. Kavitha S'));
   assert.equal((await call(U.hodCs, 'GET', '/timetable?department_id=2&year=3')).status, 200);

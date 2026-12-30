@@ -29,6 +29,10 @@ Roles: Super Admin, Campus Administrator, HOD, Faculty / Staff, Student, Securit
 
 **Stack:** React + Vite + Tailwind CSS (client) · Node.js + Express (API) · PostgreSQL · JWT in an HTTP-only cookie · Leaflet + OpenStreetMap · `qrcode` and `html5-qrcode` · PDFKit.
 
+## Documentation
+
+The [documentation guide](docs/README.md) links to the architecture, API, database, deployment, data management, and testing references.
+
 ---
 
 ## 1. Run it on your computer

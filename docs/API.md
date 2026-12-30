@@ -4,7 +4,7 @@ Generated from the route files by `node scripts/gen-api-doc.mjs`. Base URL: `/ap
 
 ## Conventions
 
-- **Authentication:** `POST /api/auth/login` sets an HTTP-only cookie (`campusops_token`, 8 hours). Every other endpoint needs that cookie; without it the API answers `401`.
+- **Authentication:** `POST /api/auth/login` sets an HTTP-only cookie (`campusops_token`, 8 hours). All medical referrals and clinic reports require a signed-in CampusOps account.
 - **Roles:** the *Roles* column lists who may call an endpoint. "Any signed-in user" means the route has no role gate of its own and either returns data scoped to the caller (for example only their own records) or applies finer rules inside the handler. A wrong role gets `403`.
 - **Request and response bodies** are JSON, except `POST /api/complaints` (multipart form data with an optional `photo` file) and the CSV/PDF downloads.
 - **Errors** always look like `{ "error": "Readable message", "fields": { "fieldName": "Problem" } }`. `fields` appears on validation errors (HTTP 400).
@@ -26,10 +26,13 @@ Generated from the route files by `node scripts/gen-api-doc.mjs`. Base URL: `/ap
 |---|---|---|---|
 | GET | `/api/departments` | Any signed-in user |  |
 | POST | `/api/departments` | super admin |  |
+| DELETE | `/api/departments/:id` | super admin |  |
 | GET | `/api/users` | super admin, campus admin, hod |  |
+| GET | `/api/teaching-staff` | super admin, campus admin, hod |  |
 | GET | `/api/users/students` | super admin, campus admin, hod, faculty, security, event coordinator | Student search used by security, faculty, HODs and admins when picking a student. |
 | POST | `/api/users` | super admin |  |
 | PATCH | `/api/users/:id` | super admin |  |
+| DELETE | `/api/users/:id` | super admin |  |
 | POST | `/api/users/:id/reset-password` | super admin |  |
 
 ## Settings and geo-fence
@@ -84,13 +87,22 @@ Generated from the route files by `node scripts/gen-api-doc.mjs`. Base URL: `/ap
 | GET | `/api/gatepasses` | Any signed-in user |  |
 | GET | `/api/gatepasses/movements` | security, campus admin, hod, super admin |  |
 | GET | `/api/gatepasses/lookup/:token` | security, campus admin | Security scans a QR (or types the code) and sees who the student is and whether the pass is valid. |
-| PATCH | `/api/gatepasses/:id/decision` | faculty, hod, campus admin |  |
+| PATCH | `/api/gatepasses/:id/decision` | hod, campus admin, super admin |  |
 | PATCH | `/api/gatepasses/:id/cancel` | student |  |
 | GET | `/api/gatepasses/:id/qr` | Any signed-in user | The student's own QR image (staff roles can also fetch it for support). |
 | POST | `/api/gatepasses/:id/exit` | security, campus admin |  |
 | POST | `/api/gatepasses/:id/return` | security, campus admin |  |
 
-## Module 5: Events
+## Module 5: Medical support
+
+| Method | Endpoint | Roles | Notes |
+|---|---|---|---|
+| POST | `/api/medical-requests` | student |  |
+| GET | `/api/medical-requests` | student, faculty, hod, campus admin, super admin, clinic staff |  |
+| PATCH | `/api/medical-requests/:id/decision` | faculty, hod, campus admin, super admin |  |
+| POST | `/api/medical-requests/:id/report` | clinic staff |  |
+
+## Module 6: Events
 
 | Method | Endpoint | Roles | Notes |
 |---|---|---|---|
@@ -111,7 +123,7 @@ Generated from the route files by `node scripts/gen-api-doc.mjs`. Base URL: `/ap
 | GET | `/api/events/:id/feedback` | Any signed-in user |  |
 | GET | `/api/events/:id/certificate` | Any signed-in user |  |
 
-## Module 6: Complaints
+## Module 7: Complaints
 
 | Method | Endpoint | Roles | Notes |
 |---|---|---|---|
@@ -190,7 +202,7 @@ Generated from the route files by `node scripts/gen-api-doc.mjs`. Base URL: `/ap
 
 ## Role names
 
-`super_admin`, `campus_admin`, `hod`, `faculty`, `student`, `security`, `maintenance`, `event_coordinator`.
+`super_admin`, `campus_admin`, `hod`, `faculty`, `student`, `security`, `maintenance`, `event_coordinator`, `clinic_staff`.
 
 ## Example: request a gate pass
 

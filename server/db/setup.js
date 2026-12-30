@@ -39,7 +39,7 @@ async function seed() {
     // Academic - Computer Science & IT
     ['Computer Science (B.Sc. CS)', 'CS', 'academic', 'shift_1'],
     ['Computer Applications (B.C.A.)', 'BCA', 'academic', 'shift_1'],
-    ['Computer Science with Artificial Intelligence', 'CSAI', 'academic', 'shift_1'],
+    ['B.Sc. Computer Science with Artificial Intelligence', 'CSAI', 'academic', 'shift_2'],
     ['Computer Science with Data Science', 'CSDS', 'academic', 'shift_1'],
     ['Computer Science with Cognitive Systems', 'CSCOG', 'academic', 'shift_1'],
     ['M.Sc. Computer Science', 'MSCCS', 'academic', 'shift_1'],
@@ -68,7 +68,8 @@ async function seed() {
     // Academic - Arts, Media & Social Work
     ['Tamil', 'TAM', 'academic', 'aided'],
     ['English', 'ENG', 'academic', 'aided'],
-    ['Hindi & Sanskrit', 'HIN', 'academic', 'aided'],
+    ['Hindi', 'HIN', 'academic', 'aided'],
+    ['Sanskrit', 'SAN', 'academic', 'aided'],
     ['Visual Communication', 'VISCOM', 'academic', 'shift_1'],
     ['Journalism & Communication (M.A.)', 'MAJC', 'academic', 'shift_1'],
     ['Master of Social Work (M.S.W.)', 'MSW', 'academic', 'shift_1'],
@@ -81,8 +82,30 @@ async function seed() {
     ['IT & Lab Support', 'ITS', 'service', 'all'],
     ['Civil & Furniture Maintenance', 'CIV', 'service', 'all'],
     ['Girls Hostel Administration', 'HOSTEL', 'service', 'all'],
-    ['Central Library Support', 'LIB', 'service', 'all'],
+    ['Library', 'LIB', 'service', 'all'],
     ['Sports & Indoor Stadium', 'SPORTS', 'service', 'all'],
+
+    // Additional programmes shown in the college department directory
+    ['B.A. History and Tourism', 'BAHT', 'academic', 'aided'],
+    ['B.A. Economics', 'BAECO', 'academic', 'aided'],
+    ['B.A. English (SFS)', 'ENGSFS', 'academic', 'shift_1'],
+    ['French', 'FRE', 'academic', 'aided'],
+    ['Physical Education', 'PE', 'academic', 'aided'],
+    ['B.Sc. Nutrition Food Service Management & Dietetics', 'NFSM', 'academic', 'shift_1'],
+    ['M.A. English', 'MAENG', 'academic', 'shift_1'],
+    ['M.Sc. Counselling Psychology', 'MSCCP', 'academic', 'shift_1'],
+    ['M.A. Economics', 'MAECO', 'academic', 'shift_1'],
+    ['M.A. Tamil', 'MATAM', 'academic', 'shift_1'],
+    ['M.Sc. Physics', 'MSPHY', 'academic', 'shift_1'],
+    ['M.Sc. Chemistry', 'MSCHEM', 'academic', 'shift_1'],
+    ['M.Com (General)', 'MCOMG', 'academic', 'shift_1'],
+    ['M.Com (Corporate Secretaryship)', 'MCOMCS', 'academic', 'shift_1'],
+    ['M.Com (Accounting & Finance)', 'MCOMAF', 'academic', 'shift_1'],
+    ['M.Sc. Applicable Mathematics', 'MSCAM', 'academic', 'shift_1'],
+    ['Research Department of Statistics', 'STATRES', 'academic', 'shift_1'],
+    ['M.Sc. Home Science - Food Science, Nutrition & Dietetics', 'MSHS', 'academic', 'shift_1'],
+    ['PG Department of Plant Biology & Plant Biotechnology', 'PGPBBT', 'academic', 'shift_1'],
+    ['Department of Human Resource Management', 'HRM', 'academic', 'shift_1'],
   ];
 
   for (const [name, code, kind, shift] of depts) {

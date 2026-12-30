@@ -3,18 +3,6 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { Field, Input, Submit, ErrorBanner } from '../components/ui.jsx';
 
-const DEMO = [
-  ['Student (Shift I - CS)', 'student@sdnbvc.edu.in'],
-  ['Student (Shift II - BBA)', 'gayathri@sdnbvc.edu.in'],
-  ['Faculty (IT Block - CS)', 'faculty.cs@sdnbvc.edu.in'],
-  ['HOD (Computer Science)', 'hod.cs@sdnbvc.edu.in'],
-  ['Security (Main Gate)', 'security@sdnbvc.edu.in'],
-  ['Campus Admin', 'campusadmin@sdnbvc.edu.in'],
-  ['Event Coordinator', 'coordinator@sdnbvc.edu.in'],
-  ['Maintenance (Electrical)', 'electrical@sdnbvc.edu.in'],
-  ['Principal / Super Admin', 'admin@sdnbvc.edu.in'],
-];
-
 export default function Login() {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
@@ -55,16 +43,6 @@ export default function Login() {
             </Field>
             <Submit busy={busy} className="btn-primary w-full">Sign in</Submit>
           </form>
-          <details className="mt-8 rounded border border-line bg-white p-3 text-sm">
-            <summary className="cursor-pointer font-medium text-primary">Demo accounts (password: Campus@123)</summary>
-            <div className="mt-3 grid gap-1">
-              {DEMO.map(([r, em]) => (
-                <button key={em} type="button" className="flex min-h-[40px] items-center justify-between rounded px-2 text-left hover:bg-muted" onClick={() => { setEmail(em); setPassword('Campus@123'); }}>
-                  <span>{r}</span><span className="font-mono text-xs text-ink-soft">{em}</span>
-                </button>
-              ))}
-            </div>
-          </details>
         </div>
       </div>
     </div>
